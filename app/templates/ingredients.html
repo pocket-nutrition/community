@@ -1,64 +1,71 @@
 {% extends "base.html" %}
 {% block title %}{{ t.list_title }} — Food Dataset · Pocket Nutrition{% endblock %}
 {% block content %}
-<h1>{{ t.list_title }}</h1>
-<p style="color:var(--ink-soft);font-size:0.95rem;margin-bottom:1.25rem;max-width:46rem;line-height:1.6">
-  {{ t.intro_before }} <strong>{{ total_all }}</strong> {{ t.intro_after }}
-</p>
+<header class="page-head">
+  <p class="kicker">Food Dataset</p>
+  <h1 class="page-title">{{ t.list_title }}</h1>
+  <p class="lead">{{ t.intro_before }} <strong>{{ total_all }}</strong> {{ t.intro_after }}</p>
+</header>
 
-<div class="search-bar">
-  <input type="search" name="q" value="{{ q or '' }}" autofocus
-         placeholder="{{ t.search_placeholder }}"
-         hx-get="/ui/ingredients/search"
-         hx-trigger="input changed delay:200ms, search"
-         hx-target="#ingredient-table"
-         hx-include="#group-input, #sort-select">
+<div class="toolbar">
+  <label class="search-field">
+    <span class="visually-hidden">{{ t.search_label }}</span>
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+    <input class="input" type="search" name="q" value="{{ q or '' }}" autofocus
+           placeholder="{{ t.search_placeholder }}"
+           hx-get="/ui/ingredients/search"
+           hx-trigger="input changed delay:200ms, search"
+           hx-target="#ingredient-table"
+           hx-include="#group-input, #sort-select">
+  </label>
   <input type="hidden" id="group-input" name="group" value="{{ group or '' }}">
-  <select id="sort-select" name="sort" aria-label="{{ t.sort_label }}"
+  <select class="select" id="sort-select" name="sort" aria-label="{{ t.sort_label }}"
           hx-get="/ui/ingredients/search"
           hx-trigger="change"
           hx-target="#ingredient-table"
-          hx-include="input[name=q], #group-input"
-          style="width:auto;flex:0 0 auto;">
+          hx-include="input[name=q], #group-input">
     <option value="name" {% if sort == 'name' %}selected{% endif %}>{{ t.sort_name }}</option>
     <option value="confidence_desc" {% if sort == 'confidence_desc' %}selected{% endif %}>{{ t.sort_confidence_desc }}</option>
     <option value="confidence_asc" {% if sort == 'confidence_asc' %}selected{% endif %}>{{ t.sort_confidence_asc }}</option>
   </select>
 </div>
 
-<div class="filters" id="group-filters">
-  {% for g in ["meat", "fish", "shellfish", "vegetable", "fruit", "legume", "cereal", "dairy", "beverage", "egg", "fat", "nut_seed", "spice_herb", "sweetener", "baked_good", "sauce", "processed_meat", "prepared_dish", "seaweed", "alcohol", "other"] %}
-  {% if group_counts.get(g) %}
-  <button class="filter-btn{% if group == g %} active{% endif %}"
-          data-group="{{ g }}"
-          hx-get="/ui/ingredients/search"
-          hx-vals='{"group": "{{ g }}"}'
-          hx-include="input[name=q], #sort-select"
-          hx-target="#ingredient-table">{{ t.groups[g] }} <span class="filter-count">{{ group_counts[g] }}</span></button>
-  {% endif %}
-  {% endfor %}
-  <button class="filter-btn{% if not group %} active{% endif %}"
+<div class="pill-row pill-row-scroll list-filters" id="group-filters">
+  <button type="button" class="pill{% if not group %} active{% endif %}" aria-pressed="{{ 'false' if group else 'true' }}"
           data-group=""
           hx-get="/ui/ingredients/search"
           hx-vals='{"group": ""}'
           hx-include="input[name=q], #sort-select"
-          hx-target="#ingredient-table">{{ t.all_groups }} <span class="filter-count">{{ total_all }}</span></button>
+          hx-target="#ingredient-table"><span class="cap">{{ t.all_groups }}</span> <span class="pill-count">{{ total_all }}</span></button>
+  {% for g in ["meat", "fish", "shellfish", "vegetable", "fruit", "legume", "cereal", "dairy", "beverage", "egg", "fat", "nut_seed", "spice_herb", "sweetener", "baked_good", "sauce", "processed_meat", "prepared_dish", "seaweed", "alcohol", "other"] %}
+  {% if group_counts.get(g) %}
+  <button type="button" class="pill{% if group == g %} active{% endif %}" aria-pressed="{{ 'true' if group == g else 'false' }}"
+          data-group="{{ g }}"
+          hx-get="/ui/ingredients/search"
+          hx-vals='{"group": "{{ g }}"}'
+          hx-include="input[name=q], #sort-select"
+          hx-target="#ingredient-table"><span class="cap">{{ t.groups[g] }}</span> <span class="pill-count">{{ group_counts[g] }}</span></button>
+  {% endif %}
+  {% endfor %}
 </div>
 
-<div class="card">
+<div class="card card-flush">
   <div id="ingredient-table">
     {% include "partials/ingredient_rows.html" %}
   </div>
 </div>
 
 <script>
-  // Keep the hidden group input and the active pill in sync with the last
-  // clicked filter, so text searches keep the selected food group.
+  // Keep the hidden group input and the pressed pill in sync with the last clicked filter, so text
+  // searches keep the selected food group.
   document.getElementById('group-filters').addEventListener('click', (e) => {
-    const btn = e.target.closest('.filter-btn');
-    if (!btn) return;
-    document.getElementById('group-input').value = btn.dataset.group;
-    document.querySelectorAll('#group-filters .filter-btn').forEach(b => b.classList.toggle('active', b === btn));
+    const pill = e.target.closest('.pill');
+    if (!pill) return;
+    document.getElementById('group-input').value = pill.dataset.group;
+    document.querySelectorAll('#group-filters .pill').forEach((p) => {
+      p.classList.toggle('active', p === pill);
+      p.setAttribute('aria-pressed', String(p === pill));
+    });
   });
 </script>
 {% endblock %}

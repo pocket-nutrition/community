@@ -1,146 +1,96 @@
 {% extends "base.html" %}
-{% block title %}Stats — Food Dataset · Pocket Nutrition{% endblock %}
+{% block title %}{{ t.stats_title }} — Food Dataset · Pocket Nutrition{% endblock %}
 {% block content %}
-<style>
-  .dash-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
-  .dash-map-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-bottom: 1.5rem; }
-  .stat-card { padding: 1.2rem 1.5rem; }
-  .stat-card h2 { font-size: 1rem; margin-bottom: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
-  .stat-row { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0; border-bottom: 1px solid #f0f0f0; font-size: 0.88rem; }
-  .stat-row:last-of-type { border-bottom: none; }
-  .stat-label { color: #555; }
-  .stat-value { font-weight: 700; font-size: 1rem; color: var(--ink); }
-  .stat-value.muted { color: #888; font-weight: 400; }
-  .progress-wrap { margin-top: 0.9rem; }
-  .progress-label { font-size: 0.75rem; color: #777; margin-bottom: 0.3rem; display: flex; justify-content: space-between; }
-  .progress-bar { height: 8px; border-radius: 4px; background: #eee; overflow: hidden; display: flex; }
-  .progress-linked { background: #27ae60; }
-  .progress-unlinked { background: #f39c12; }
-  .progress-dismissed { background: #bdc3c7; }
-  .dash-meta { font-size: 0.8rem; color: #888; margin-bottom: 1.5rem; }
-  .section-title { font-size: 1rem; font-weight: 700; color: var(--ink); margin-bottom: 0.75rem; }
-</style>
+{% macro share(part, whole) %}{{ ((part / whole * 100) if whole else 0) | round(1) }}{% endmacro %}
+{% set ing = stats.ingredients %}
+{% set source_records = stats.mappings.values() | sum(attribute="total") %}
+<header class="page-head">
+  <p class="kicker">Food Dataset</p>
+  <h1 class="page-title">{{ t.stats_title }}</h1>
+  {% if stats.loaded_at %}
+  <p class="stats-loaded">{{ t.stats_loaded_at }} {{ stats.loaded_at[:10] }} {{ stats.loaded_at[11:16] }} {{ t.stats_timezone }}</p>
+  {% else %}
+  <p class="stats-loaded is-missing">{{ t.stats_not_loaded }}</p>
+  {% endif %}
+  <ul class="fact-strip">
+    <li class="fact"><span class="fact-value">{{ ing.total }}</span><span class="fact-label">{{ t.stats_ingredients }}</span></li>
+    <li class="fact"><span class="fact-value">{{ source_records }}</span><span class="fact-label">{{ t.stats_source_records }}</span></li>
+    <li class="fact"><span class="fact-value">{{ stats.relationships.total }}</span><span class="fact-label">{{ t.stats_relationships }}</span></li>
+    {% if training_pairs %}<li class="fact"><span class="fact-value">{{ training_pairs.total }}</span><span class="fact-label">{{ t.stats_training_pairs }}</span></li>{% endif %}
+  </ul>
+</header>
 
-<h1>Stats</h1>
-{% if stats.loaded_at %}
-<p class="dash-meta">Data loaded at {{ stats.loaded_at }}</p>
-{% else %}
-<p class="dash-meta" style="color:#c0392b;">Cache not loaded yet — data is being refreshed.</p>
-{% endif %}
+<header class="section-head"><h2 class="section-title">{{ t.stats_knowledge_base }}</h2></header>
+<div class="stat-grid">
+  <section class="card stat-card">
+    <h3 class="card-title">{{ t.stats_ingredients }}</h3>
+    <dl class="kv">
+      <div class="kv-row"><dt>{{ t.stats_total }}</dt><dd>{{ ing.total }}</dd></div>
+      {% for count, label in ((ing.with_name_fr, t.stats_name_fr), (ing.with_name_en, t.stats_name_en)) %}
+      <div class="kv-row"><dt>{{ label }}</dt><dd>
+        {% if ing.total > 0 %}{% set p = (count / ing.total * 100) | round | int %}
+        <span class="meter" style="--value:{{ p }}%"><span class="meter-track"><span class="meter-fill"></span></span>{{ count }} · {{ p | pct(lang) }}</span>
+        {% else %}<span class="muted">—</span>{% endif %}
+      </dd></div>
+      {% endfor %}
+    </dl>
+  </section>
 
-<p class="section-title">Knowledge base</p>
-<div class="dash-grid">
-  <div class="card stat-card">
-    <h2>Ingredients</h2>
-    <div class="stat-row">
-      <span class="stat-label">Total</span>
-      <span class="stat-value">{{ stats.ingredients.total }}</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">French name (name_fr)</span>
-      {% if stats.ingredients.total > 0 %}
-      <span class="stat-value">{{ stats.ingredients.with_name_fr }}
-        <span class="muted" style="font-size:0.78rem;font-weight:400;">
-          ({{ (stats.ingredients.with_name_fr / stats.ingredients.total * 100) | round(0) | int }}%)
-        </span>
-      </span>
-      {% else %}
-      <span class="stat-value muted">—</span>
-      {% endif %}
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">English name (name_en)</span>
-      {% if stats.ingredients.total > 0 %}
-      <span class="stat-value">{{ stats.ingredients.with_name_en }}
-        <span class="muted" style="font-size:0.78rem;font-weight:400;">
-          ({{ (stats.ingredients.with_name_en / stats.ingredients.total * 100) | round(0) | int }}%)
-        </span>
-      </span>
-      {% else %}
-      <span class="stat-value muted">—</span>
-      {% endif %}
-    </div>
-  </div>
-
-  <div class="card stat-card">
-    <h2>Cooking Relationships</h2>
-    <div class="stat-row">
-      <span class="stat-label">Total</span>
-      <span class="stat-value">{{ stats.relationships.total }}</span>
-    </div>
-  </div>
-
-  <div class="card stat-card">
-    <h2>Training Pairs</h2>
+  <section class="card stat-card">
+    <h3 class="card-title">{{ t.stats_training_pairs }}</h3>
     {% if training_pairs %}
-    <div class="stat-row">
-      <span class="stat-label">Total</span>
-      <span class="stat-value">{{ training_pairs.total }}</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">Known (exact yield)</span>
-      <span class="stat-value" style="color:#27ae60;">{{ training_pairs.known }}</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">Theoretical (group median)</span>
-      <span class="stat-value" style="color:#f39c12;">{{ training_pairs.theoretical }}</span>
-    </div>
+    <dl class="kv">
+      <div class="kv-row"><dt>{{ t.stats_known_detail }}</dt><dd class="text-ok">{{ training_pairs.known }}</dd></div>
+      <div class="kv-row"><dt>{{ t.stats_theoretical_detail }}</dt><dd class="text-warn">{{ training_pairs.theoretical }}</dd></div>
+    </dl>
     {% if training_pairs.total > 0 %}
-    <div class="progress-wrap">
-      <div class="progress-label">
-        <span>Known {{ (training_pairs.known / training_pairs.total * 100) | round(0) | int }}%</span>
-        <span>Theoretical {{ (training_pairs.theoretical / training_pairs.total * 100) | round(0) | int }}%</span>
-      </div>
-      <div class="progress-bar">
-        <div class="progress-linked" style="width:{{ (training_pairs.known / training_pairs.total * 100) | round(1) }}%"></div>
-        <div class="progress-unlinked" style="width:{{ (training_pairs.theoretical / training_pairs.total * 100) | round(1) }}%"></div>
-      </div>
+    {% set known_p = (training_pairs.known / training_pairs.total * 100) | round | int %}
+    {% set theo_p = (training_pairs.theoretical / training_pairs.total * 100) | round | int %}
+    <div class="progress progress-split" role="img" aria-label="{{ t.stats_training_aria | format(known_p, theo_p) }}">
+      <span class="seg-ok" style="width:{{ share(training_pairs.known, training_pairs.total) }}%"></span><span class="seg-warn" style="width:{{ share(training_pairs.theoretical, training_pairs.total) }}%"></span>
     </div>
+    <ul class="legend">
+      <li class="legend-item legend-ok">{{ t.stats_known }} {{ known_p | pct(lang) }}</li>
+      <li class="legend-item legend-warn">{{ t.stats_theoretical }} {{ theo_p | pct(lang) }}</li>
+    </ul>
     {% endif %}
     {% else %}
-    <div class="stat-row">
-      <span class="stat-label muted">No data — run ingest pipeline first.</span>
-    </div>
+    <p class="muted">{{ t.stats_no_training_data }}</p>
     {% endif %}
-  </div>
+  </section>
+
+  <section class="card stat-card">
+    <h3 class="card-title">{{ t.stats_relationships }}</h3>
+    <dl class="kv"><div class="kv-row"><dt>{{ t.stats_total }}</dt><dd>{{ stats.relationships.total }}</dd></div></dl>
+  </section>
 </div>
 
-<p class="section-title">Source mappings</p>
-<div class="dash-map-grid">
-  {% for source, s in stats.mappings.items() %}
-  <div class="card stat-card">
-    <h2><span class="badge badge-{{ source }}">{{ source | upper }}</span></h2>
-    <div class="stat-row">
-      <span class="stat-label">Total</span>
-      <span class="stat-value">{{ s.total }}</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">Linked</span>
-      <span class="stat-value" style="color:#27ae60;">{{ s.linked }}</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">Pending (unlinked)</span>
-      <span class="stat-value" style="color:#f39c12;">{{ s.unlinked }}</span>
-    </div>
-    <div class="stat-row">
-      <span class="stat-label">Dismissed (composite)</span>
-      <span class="stat-value muted">{{ s.dismissed }}</span>
-    </div>
-    {% if s.total > 0 %}
-    <div class="progress-wrap">
-      <div class="progress-label">
-        <span>Linked {{ (s.linked / s.total * 100) | round(0) | int }}%</span>
-        <span>Pending {{ (s.unlinked / s.total * 100) | round(0) | int }}%</span>
+<header class="section-head"><h2 class="section-title">{{ t.source_mappings }}</h2><p class="section-desc">{{ t.stats_mappings_desc }}</p></header>
+<section class="card coverage-card">
+  <ul class="legend">
+    <li class="legend-item legend-ok">{{ t.stats_linked }}</li>
+    <li class="legend-item legend-warn">{{ t.stats_pending_detail }}</li>
+    <li class="legend-item legend-muted">{{ t.stats_dismissed_detail }}</li>
+  </ul>
+  <ul class="coverage">
+    {% for source, s in stats.mappings.items() %}
+    {% set label = source_labels.get(source, source) %}
+    <li class="coverage-row">
+      <div class="coverage-name"><span class="badge badge-source-{{ source }}">{{ label }}</span><span class="coverage-total">{{ t.records_count | format(s.total) }}</span></div>
+      {% if s.total > 0 %}
+      <div class="progress progress-lg progress-split" role="img" aria-label="{{ t.stats_coverage_aria | format(label, (s.linked / s.total * 100) | round | int, (s.unlinked / s.total * 100) | round | int, (s.dismissed / s.total * 100) | round | int) }}">
+        <span class="seg-ok" style="width:{{ share(s.linked, s.total) }}%"></span><span class="seg-warn" style="width:{{ share(s.unlinked, s.total) }}%"></span><span class="seg-muted" style="width:{{ share(s.dismissed, s.total) }}%"></span>
       </div>
-      <div class="progress-bar">
-        <div class="progress-linked" style="width:{{ (s.linked / s.total * 100) | round(1) }}%"></div>
-        <div class="progress-unlinked" style="width:{{ (s.unlinked / s.total * 100) | round(1) }}%"></div>
-        <div class="progress-dismissed" style="width:{{ (s.dismissed / s.total * 100) | round(1) }}%"></div>
+      {% else %}
+      <div class="progress progress-lg"></div>
+      {% endif %}
+      <div class="coverage-figures">
+        <span><strong>{{ s.linked }}</strong>{{ t.stats_linked | lower }}{% if s.total > 0 %} · {{ (s.linked / s.total * 100) | round | int | pct(lang) }}{% endif %}</span>
+        <span><strong>{{ s.unlinked }}</strong>{{ t.stats_pending | lower }}</span>
+        <span><strong>{{ s.dismissed }}</strong>{{ t.stats_dismissed | lower }}</span>
       </div>
-    </div>
-    {% endif %}
-  </div>
-  {% endfor %}
-</div>
-
+    </li>
+    {% endfor %}
+  </ul>
+</section>
 {% endblock %}

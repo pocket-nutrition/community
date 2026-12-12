@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}{{ t.error_500_kicker if status == 500 else t.error_404_kicker }} — Food Dataset · Pocket Nutrition{% endblock %}
+{% block content %}
+{% if status == 500 %}
+  {% set kicker, title = t.error_500_kicker, t.error_500_title %}
+{% elif missing_slug %}
+  {% set kicker, title = t.error_404_kicker, t.error_ingredient_title %}
+{% else %}
+  {% set kicker, title = t.error_404_kicker, t.error_404_title %}
+{% endif %}
+<div class="error-page">
+  <p class="error-code" aria-hidden="true">{{ status }}</p>
+  <div class="error-body">
+    <p class="kicker">{{ kicker }}</p>
+    <h1 class="error-title">{{ title }}</h1>
+    {% if status == 500 %}
+    <p class="error-text">{{ t.error_500_text }}</p>
+    {% elif missing_slug %}
+    <p class="error-text">{{ t.error_ingredient_before }} <code>{{ missing_slug }}</code>. {{ t.error_ingredient_after }}</p>
+    {% else %}
+    <p class="error-text">{{ t.error_404_text }}</p>
+    {% endif %}
+    {% if status != 500 %}
+    <form class="search-field" action="/ui/ingredients" method="get" role="search">
+      <label class="visually-hidden" for="error-search">{{ t.search_label }}</label>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input class="input" id="error-search" type="search" name="q" value="{{ search_query or '' }}" placeholder="{{ t.search_placeholder }}">
+    </form>
+    {% endif %}
+    <div class="error-actions">
+      <a class="btn btn-primary" href="/ui/ingredients">{{ t.error_browse }}</a>
+      {% if status == 500 %}
+      <a class="btn btn-ghost" href="https://status.pocketnutrition.org">{{ t.error_status }}</a>
+      {% else %}
+      <a class="btn btn-ghost" href="/ui/about">{{ t.error_about }}</a>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,21 +1,16 @@
-<div class="card">
-  <h2>{{ t.nutritional_values }} <small style="color:#888;font-size:0.75rem;font-weight:normal">{{ t.predicted_subtitle }}</small></h2>
-
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">{{ t.nutritional_values }}</h2><p class="card-note">{{ t.predicted_subtitle }}</p></div>
   {% if not methods %}
-  <p style="color:#888">{{ t.no_predictions }}</p>
-
+  <p class="card-body-note muted">{{ t.no_predictions }}</p>
   {% elif not results %}
-  <p style="color:#c0392b">{{ t.service_unreachable }}</p>
-
+  <div class="card-body-note"><p class="notice notice-bad" role="alert">{{ t.service_unreachable }}</p></div>
   {% else %}
-  <div style="overflow-x:auto">
-    <table>
+  <div class="table-wrap">
+    <table class="table table-sticky-first">
       <thead>
         <tr>
           <th>{{ t.col_nutrient }}</th>
-          {% for method in methods %}
-          <th style="text-transform:capitalize">{{ t.methods.get(method, method) }}</th>
-          {% endfor %}
+          {% for method in methods %}<th class="num"><span class="cap">{{ t.methods.get(method, method) }}</span></th>{% endfor %}
         </tr>
       </thead>
       <tbody>
@@ -28,55 +23,43 @@
         ] %}
         {% for label, field, unit in rows %}
         <tr>
-          <td><strong>{{ label }}</strong> <span style="color:#aaa;font-size:0.8rem">{{ unit }}</span></td>
+          <td>{{ label }} <span class="unit">{{ unit }}</span></td>
           {% for method in methods %}
             {% set r = results.get(method) %}
             {% if r is string %}
-            <td style="color:#c0392b;font-size:0.8rem" title="{{ r }}">error</td>
+            <td class="num muted" title="{{ r }}">—</td>
             {% elif not r or r.get("available") == false %}
-            <td style="color:#aaa">—</td>
+            <td class="num muted">—</td>
             {% else %}
-              {% set val = r.get(field) %}
-              <td>{% if val is not none %}{{ "%.1f"|format(val) }}{% else %}—{% endif %}</td>
+            {% set val = r.get(field) %}
+            <td class="num">{% if val is not none %}{{ val | num("%.1f", lang) }}{% else %}—{% endif %}</td>
             {% endif %}
           {% endfor %}
         </tr>
         {% endfor %}
-        <tr style="border-top:2px solid #e5e5e5">
-          <td><strong>{{ t.confidence }}</strong></td>
+        <tr>
+          <td>{{ t.confidence }}</td>
           {% for method in methods %}
             {% set r = results.get(method) %}
-            {% if r is string or not r or r.get("available") == false %}
-            <td style="color:#aaa">—</td>
+            {% set conf = r.get("confidence") if (r and r is not string and r.get("available") != false) else none %}
+            {% if conf is not none %}
+              {% set p = (conf * 100) | round | int %}
+              {% set level = "" if conf >= 0.8 else (" meter-warn" if conf >= 0.6 else " meter-bad") %}
+              <td class="num"><span class="meter{{ level }}" style="--value:{{ p }}%" title="{{ t.confidence_tip | format(p) }}"><span class="meter-track"><span class="meter-fill"></span></span>{{ p | pct(lang) }}</span></td>
             {% else %}
-              {% set conf = r.get("confidence") %}
-              {% if conf is not none %}
-                {% if conf >= 0.8 %}
-                  <td style="color:#27ae60">{{ "%.0f"|format(conf * 100) }}%</td>
-                {% elif conf >= 0.6 %}
-                  <td style="color:#e67e22">{{ "%.0f"|format(conf * 100) }}%</td>
-                {% else %}
-                  <td style="color:#c0392b">{{ "%.0f"|format(conf * 100) }}%</td>
-                {% endif %}
-              {% else %}
-              <td>—</td>
-              {% endif %}
+              <td class="num muted">—</td>
             {% endif %}
           {% endfor %}
         </tr>
         <tr>
-          <td><strong>{{ t.source }}</strong></td>
+          <td>{{ t.source }}</td>
           {% for method in methods %}
             {% set r = results.get(method) %}
-            {% if r is string or not r %}
-            <td style="color:#aaa">—</td>
-            {% else %}
-            <td style="color:#888;font-size:0.8rem">{{ r.get("source") or "—" }}</td>
-            {% endif %}
+            <td class="num muted">{% if r is string or not r %}—{% else %}{{ r.get("source") or "—" }}{% endif %}</td>
           {% endfor %}
         </tr>
       </tbody>
     </table>
   </div>
   {% endif %}
-</div>
+</section>

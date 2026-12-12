@@ -1,0 +1,96 @@
+/* Food Dataset: the page frame and the few layouts only this site has.
+ * Components come from vendor/pocket-nutrition.css (pocket-nutrition-design), the shared bars and
+ * footer from vendor/site-nav.css and vendor/site-footer.css (pocket-nutrition-website). Tokens only:
+ * no colour, radius or font here that is not a var() from the shared stylesheet.
+ */
+
+body { min-height: 100vh; display: flex; flex-direction: column; }
+main {
+  flex: 1; width: 100%; max-width: var(--site-max);
+  margin: 0 auto; padding: 2.5rem var(--site-gutter) 4.5rem;
+}
+main :where(h1, h2, h3, p, ul, ol, dl) { margin: 0; }
+main :where(ul, ol) { padding: 0; }
+main code { font-family: var(--font-mono); font-size: 0.85em; color: var(--leaf-deep); }
+
+/* Food names come lower-case from the catalogue. */
+.cap { display: inline-block; }
+.cap::first-letter { text-transform: uppercase; }
+
+/* ---------- Site bar: the EN/FR switch ---------- */
+/* Only the Food Dataset is bilingual, so the website's site-nav.css has no rules for it; these are
+   the rules base.html carried before, unchanged. */
+.site-nav .lang-switch { display: inline-flex; align-items: center; gap: 0.35rem; font-size: 0.78rem; font-weight: 600; color: var(--ink-soft); }
+.site-nav .lang-switch a { padding-bottom: 0.1rem; border-bottom: 2px solid transparent; color: var(--ink-soft); text-decoration: none; }
+.site-nav .lang-switch a:hover { color: var(--leaf-deep); }
+.site-nav .lang-switch a[aria-current] { border-bottom-color: var(--carrot); color: var(--ink); }
+@media (max-width: 860px) {
+  .site-nav .site-nav-links.is-open .lang-switch { min-height: 2.75rem; font-size: 0.95rem; }
+}
+
+/* ---------- Ingredient list ---------- */
+.list-filters { margin-bottom: 1.25rem; }
+.list-name { font-size: 0.95rem; }
+.list-alt { display: block; margin-top: 0.1rem; font-size: 0.8rem; color: var(--ink-soft); }
+.list-alt .id-chip { margin-left: 0.25rem; }
+#ingredient-table { scroll-margin-top: 5rem; }
+#ingredient-table.htmx-request { opacity: 0.6; transition: opacity var(--duration-fast); }
+.list-sources strong { font-variant-numeric: tabular-nums; }
+.list-sources .text-ok, .list-sources .text-warn { font-size: 0.8rem; font-weight: 600; }
+
+/* ---------- Ingredient page ---------- */
+.ingredient-head { display: grid; gap: 0.65rem; margin-bottom: 2rem; }
+.ingredient-head > * { margin: 0; }
+.ingredient-head .page-head-row { align-items: flex-start; }
+.ingredient-title { display: grid; gap: 0.55rem; }
+.ingredient-title > * { margin: 0; }
+.kicker-link { color: inherit; text-decoration: none; }
+.kicker-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.loading-card .card-note { margin-bottom: 1rem; }
+.loading-card .skeleton:nth-of-type(1) { width: 55%; }
+.loading-card .skeleton:nth-of-type(3) { width: 75%; }
+.unit-row { display: flex; gap: 0.5rem; }
+.unit-row .input { flex: 1; }
+.unit-row .select { width: auto; }
+.card-body-note { padding: 0 var(--card-pad) var(--card-pad); }
+#feedback-response .notice { margin-top: 0.9rem; }
+#ref-placeholder { padding: 2rem 0; text-align: center; }
+.title-line { display: flex; align-items: center; gap: 0.35rem; flex-wrap: wrap; }
+.meta-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.5rem; }
+.meta-row .icon-btn { margin-left: -0.2rem; }
+.aliases, .notes { font-size: 0.88rem; line-height: 1.55; color: var(--ink-soft); max-width: 52rem; }
+.aside-title { font-family: var(--font-display); font-weight: 500; font-size: 1.25rem; margin: 0 0 1rem; }
+.pair-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem; }
+.happens { min-width: 15rem; line-height: 1.45; }
+.happens .muted { font-size: 0.8rem; }
+.detail-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.4rem 0 1rem; }
+.detail-meta .card-note { margin-right: 0.25rem; }
+.split-detail .card-title { font-size: 1.2rem; }
+.mapping-label { min-width: 9rem; }
+/* Five columns beside the aside: tighter cells so the votes stay in view without scrolling. */
+.mapping-table th, .mapping-table td { padding-left: 0.6rem; padding-right: 0.6rem; }
+.source-cell { display: inline-grid; justify-items: start; gap: 0.3rem; }
+.table th { white-space: nowrap; }
+.vote-cell { white-space: nowrap; }
+.vote-cell .icon-btn { margin-left: 0.15rem; }
+.vote-error { display: block; margin-top: 0.2rem; font-size: 0.74rem; color: var(--on-bad); white-space: normal; }
+
+/* ---------- Stats ---------- */
+.stats-loaded { font-size: 0.85rem; color: var(--ink-soft); }
+.stats-loaded.is-missing { color: var(--on-bad); }
+.coverage-card { padding-top: 1.25rem; padding-bottom: 0.5rem; }
+.coverage-card .legend { padding-bottom: 0.5rem; border-bottom: 1px solid var(--line); }
+.stat-card { display: grid; gap: 1rem; align-content: start; }
+.stat-card .card-title { font-size: 1.2rem; }
+
+/* ---------- About ---------- */
+.about-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.25rem; align-items: start; }
+.about-card { display: grid; gap: 0.75rem; }
+.about-num { font-family: var(--font-display); font-style: italic; font-size: 2.2rem; line-height: 1; color: var(--leaf); }
+.prose { font-size: 0.93rem; line-height: 1.7; color: var(--ink-soft); }
+.prose strong { color: var(--ink); }
+.prose code { padding: 0 0.3rem; border: 1px solid var(--line); border-radius: var(--radius-xs); background: var(--paper); }
+.cta-band { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 1.25rem 2rem; margin-top: 2.5rem; padding: 2rem; }
+.cta-band .card-title { font-size: 1.6rem; color: var(--paper); }
+.cta-band p { max-width: 42rem; margin-top: 0.4rem; line-height: 1.6; color: var(--paper); }
+.cta-band .btn { background: var(--paper); color: var(--leaf-deep); }

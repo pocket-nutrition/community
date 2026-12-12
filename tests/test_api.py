@@ -21,7 +21,7 @@ def test_stats_page(client):
     r = client.get("/ui/stats")
     assert r.status_code == 200
     assert b"Stats" in r.content
-    assert b"CIQUAL" in r.content
+    assert b'class="badge badge-source-ciqual">Ciqual<' in r.content
 
 
 def test_dashboard_redirects_to_stats(client):
@@ -78,7 +78,7 @@ def test_ui_search_combines_query_and_group(client, fake_redis):
     })
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
     r = client.get("/ui/ingredients/search?q=epinard&group=meat")
-    assert "No ingredients match your search." in r.text
+    assert "No ingredient matches “epinard”" in r.text
     r2 = client.get("/ui/ingredients/search?q=epinard&group=vegetable")
     assert "spinach" in r2.text
 
@@ -205,8 +205,8 @@ def test_ingredient_detail_shows_mapping_vote_widget_with_fetched_tallies(client
     ):
         html = client.get("/ui/ingredients/chicken_breast").text
     assert 'id="mapping-votes-ciqual-19051-raw"' in html
-    assert "👍 4" in html
-    assert "👎 1" in html
+    assert '<span class="vote-count">4</span></button>\n    <button' in html
+    assert '<span class="vote-count">1</span></button>\n  </span>' in html
 
 
 def test_vote_mapping_forwards_and_returns_updated_tally(client, fake_redis):
@@ -219,8 +219,8 @@ def test_vote_mapping_forwards_and_returns_updated_tally(client, fake_redis):
             data={"source": "ciqual", "source_id": "19051", "cooking_method": "raw", "direction": "up"},
         )
     assert r.status_code == 200
-    assert "👍 5" in r.text
-    assert "👎 1" in r.text
+    assert '<span class="vote-count">5</span></button>\n    <button' in r.text
+    assert '<span class="vote-count">1</span></button>\n  </span>' in r.text
     assert "disabled" in r.text  # locked after a successful vote
     payload = mock_post.call_args[0][0]
     assert payload == {
@@ -264,7 +264,7 @@ def test_vote_mapping_reports_upstream_failure_and_leaves_buttons_usable(client,
         )
     assert r.status_code == 502
     assert "disabled" not in r.text  # retryable, not locked out
-    assert "👍 0" in r.text
+    assert '<span class="vote-count">0</span></button>\n    <button' in r.text
 
 
 def test_ingredient_detail_shows_relationship_vote_widget_with_fetched_tallies(client, fake_redis):
@@ -278,8 +278,8 @@ def test_ingredient_detail_shows_relationship_vote_widget_with_fetched_tallies(c
     ):
         html = client.get("/ui/ingredients/chicken_breast").text
     assert 'id="relationship-votes-chicken_breast-grilled"' in html
-    assert "👍 4" in html
-    assert "👎 1" in html
+    assert '<span class="vote-count">4</span></button>\n    <button' in html
+    assert '<span class="vote-count">1</span></button>\n  </span>' in html
 
 
 def test_ingredient_detail_has_no_vote_widget_for_theoretical_pairs_without_a_relationship(client, fake_redis, monkeypatch):
@@ -305,8 +305,8 @@ def test_vote_relationship_forwards_and_returns_updated_tally(client, fake_redis
             data={"cooking_method": "grilled", "direction": "up"},
         )
     assert r.status_code == 200
-    assert "👍 5" in r.text
-    assert "👎 1" in r.text
+    assert '<span class="vote-count">5</span></button>\n    <button' in r.text
+    assert '<span class="vote-count">1</span></button>\n  </span>' in r.text
     assert "disabled" in r.text  # locked after a successful vote
     payload = mock_post.call_args[0][0]
     assert payload == {
@@ -341,7 +341,7 @@ def test_vote_relationship_reports_upstream_failure_and_leaves_buttons_usable(cl
         )
     assert r.status_code == 502
     assert "disabled" not in r.text  # retryable, not locked out
-    assert "👍 0" in r.text
+    assert '<span class="vote-count">0</span></button>\n    <button' in r.text
 
 
 def test_resolve_mapping_not_found(client):
@@ -460,8 +460,8 @@ def test_group_filter_pills_show_counts_and_hide_empty_groups(client, fake_redis
         "id": "broccoli", "name_en": "Broccoli", "food_group": "vegetable", "states": {"raw": {}},
     })
     html = client.get("/ui/ingredients").text
-    assert 'meat <span class="filter-count">1</span>' in html
-    assert 'all <span class="filter-count">2</span>' in html
+    assert '<span class="cap">meat</span> <span class="pill-count">1</span>' in html
+    assert '<span class="cap">all</span> <span class="pill-count">2</span>' in html
     assert 'data-group="fish"' not in html   # groups without ingredients are hidden
 
 
@@ -473,7 +473,7 @@ def test_ingredient_detail_shows_confidence_bars(client, fake_redis):
         "raw_id": "rice", "cooking_method": "boiled", "yield_factor": 2.229, "confidence": 0.9,
     })
     html = client.get("/ui/ingredients/rice").text
-    assert 'class="conf"' in html
+    assert 'class="meter" style="--value:90%"' in html
     assert "90%" in html
 
 

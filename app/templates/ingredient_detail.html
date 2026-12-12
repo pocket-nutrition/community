@@ -3,21 +3,20 @@
 {% import "partials/_relationship_vote_widget.html" as rel_vote_widget with context %}
 {% block title %}{{ ingredient.id }} — Food Dataset · Pocket Nutrition{% endblock %}
 {% block content %}
-{% macro confidence_cell(conf) %}
-{%- if conf is none -%}
-<span style="color:#aaa">—</span>
-{%- else -%}
-{%- set pct = (conf * 100) | round | int -%}
-{%- set color = "#27ae60" if conf >= 0.8 else ("#e67e22" if conf >= 0.6 else "#c0392b") -%}
-<span class="conf" title="{{ pct }}% confidence"><span style="width:{{ pct }}%;background:{{ color }}"></span></span><span style="font-size:0.8rem;color:var(--ink-soft)">{{ pct }}%</span>
-{%- endif -%}
-{% endmacro %}
-{% macro data_confidence_bar(c) %}
-{%- set color = "var(--ok)" if c.overall >= 70 else ("var(--warn)" if c.overall >= 40 else "var(--bad)") -%}
-<span class="conf" style="width:80px" title="{{ t.dim_profile }}: {{ c.profile }}% · {{ t.dim_sources }}: {{ c.sources }}% · {{ t.dim_cooking }}: {{ c.cooking }}%"><span style="width:{{ c.overall }}%;background:{{ color }}"></span></span><span style="font-size:0.85rem;color:var(--ink-soft)">{{ c.overall }}%</span>
-{% endmacro %}
-{% macro help(text) %}<button type="button" class="help-tip" title="{{ text }}" aria-label="{{ text }}">?</button>{% endmacro %}
-{% macro flag(category, code, hint_value="", hint_unit="", tip=none) %}{% set tip = tip or t.feedback_flag_tip %}<button type="button" class="flag-btn" title="{{ tip }}" aria-label="{{ tip }}" onclick="openFeedback('{{ category }}', '{{ code }}', '{{ hint_value }}', '{{ hint_unit }}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"></path><line x1="4" y1="22" x2="4" y2="15"></line></svg></button>{% endmacro %}
+<link rel="stylesheet" href="{{ static_url('toggletip.css') }}">
+{% macro meter(pct_value, title="", ok=80, warn=60) -%}
+{%- set level = "" if pct_value >= ok else (" meter-warn" if pct_value >= warn else " meter-bad") -%}
+<span class="meter{{ level }}" style="--value:{{ pct_value }}%"{% if title %} title="{{ title }}"{% endif %}><span class="meter-track"><span class="meter-fill"></span></span>{{ pct_value | pct(lang) }}</span>
+{%- endmacro %}
+{% macro confidence_cell(conf) -%}
+{%- if conf is none -%}<span class="muted">—</span>
+{%- else -%}{%- set p = (conf * 100) | round | int -%}{{ meter(p, t.confidence_tip | format(p)) }}{%- endif -%}
+{%- endmacro %}
+{# A toggletip: the "?" shows its text on click or tap, on keyboard focus and on mouse hover; Escape
+   hides it. The text is also the button's description, so a screen reader reads it on focus. #}
+{% macro help(text, key) %}<span class="toggletip"><button type="button" class="icon-btn icon-btn-outline" data-toggletip aria-expanded="false" aria-controls="help-{{ key }}" aria-describedby="help-{{ key }}" aria-label="{{ t.help_button }}">?</button><span class="toggletip-bubble" id="help-{{ key }}" role="tooltip" hidden>{{ text }}</span></span>{% endmacro %}
+{% macro flag_icon() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>{% endmacro %}
+{% macro flag(category, code, hint_value="", hint_unit="", tip=none) %}{% set tip = tip or t.feedback_flag_tip %}<button type="button" class="icon-btn icon-btn-warn" title="{{ tip }}" aria-label="{{ tip }}" onclick="openFeedback('{{ category }}', '{{ code }}', '{{ hint_value }}', '{{ hint_unit }}')">{{ flag_icon() }}</button>{% endmacro %}
 {% if lang == 'fr' and ingredient.name_fr %}
   {% set primary_name, secondary_name = ingredient.name_fr, ingredient.name_en %}
   {% set alias_list = ingredient.aliases_fr + ingredient.aliases_en %}
@@ -25,57 +24,66 @@
   {% set primary_name, secondary_name = ingredient.name_en, ingredient.name_fr %}
   {% set alias_list = ingredient.aliases_en + ingredient.aliases_fr %}
 {% endif %}
-<div style="margin-bottom:1.75rem;display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;flex-wrap:wrap">
-  <div>
-    <div style="display:flex;align-items:baseline;gap:0.2rem">
-      <h1 class="cap" style="margin-bottom:0.3rem">{{ primary_name }}</h1>{{ flag('identity', 'name_fr' if lang == 'fr' else 'name_en', primary_name) }}
+{% set group_label = t.groups.get(ingredient.food_group, ingredient.food_group) %}
+<header class="ingredient-head">
+  <div class="page-head-row">
+    <div class="ingredient-title">
+      <p class="kicker"><a class="kicker-link" href="/ui/ingredients">{{ t.nav_ingredients }}</a> · {{ group_label }}</p>
+      <div class="title-line"><h1 class="page-title cap">{{ primary_name }}</h1>{{ flag('identity', 'name_fr' if lang == 'fr' else 'name_en', primary_name) }}</div>
+      {% if secondary_name and secondary_name != primary_name %}<p class="page-subtitle cap">{{ secondary_name }}</p>{% endif %}
     </div>
-    {% if secondary_name and secondary_name != primary_name %}
-    <p class="cap" style="font-family:var(--font-display);font-size:1.15rem;color:var(--ink-soft);margin-bottom:0.6rem;display:block">{{ secondary_name }}</p>
-    {% endif %}
-    <p style="display:flex;align-items:center;gap:0.5rem;flex-wrap:wrap;margin-bottom:0.45rem">
-      <span class="badge badge-{{ ingredient.food_group }}">{{ t.groups.get(ingredient.food_group, ingredient.food_group) }}</span>{{ flag('identity', 'food_group', t.groups.get(ingredient.food_group, ingredient.food_group)) }}
-      {% for state_name in ingredient.states.keys() %}
-      <span class="badge badge-method-{{ state_name }}">{{ t.states.get(state_name, state_name) }}</span>
-      {% endfor %}
-      <code style="font-size:0.8rem;color:var(--ink-soft)">{{ ingredient.id }}</code>
-    </p>
-    {% if alias_list %}
-    <p style="font-size:0.85rem;color:var(--ink-soft)">{{ t.also_known_as }} {{ alias_list | join(', ') }}</p>
-    {% endif %}
-    {% if ingredient.notes %}<p style="font-size:0.85rem;color:var(--ink-soft);margin-top:0.3rem">{{ ingredient.notes }}</p>{% endif %}
+    <button type="button" class="btn btn-accent" onclick="openFeedback()">{{ flag_icon() }}{{ t.feedback_cta }}</button>
   </div>
-  <button type="button" class="btn" style="background:var(--carrot);white-space:nowrap" onclick="openFeedback()">🚩 {{ t.feedback_cta }}</button>
-</div>
+  <div class="meta-row">
+    <span class="badge badge-group-{{ ingredient.food_group }}">{{ group_label }}</span>{{ flag('identity', 'food_group', group_label) }}
+    {% for state_name in ingredient.states.keys() %}<span class="badge badge-method-{{ state_name }}">{{ t.states.get(state_name, state_name) }}</span>{% endfor %}
+    <span class="id-chip">{{ ingredient.id }}</span>
+  </div>
+  {% if alias_list %}<p class="aliases">{{ t.also_known_as }} {{ alias_list | join(', ') }}</p>{% endif %}
+  {% if ingredient.notes %}<p class="notes">{{ ingredient.notes }}</p>{% endif %}
+</header>
 
-<div class="ingredient-layout">
-<aside class="sidebar">
-<div class="card">
-  <h2>{{ t.at_a_glance }}</h2>
-  <table>
-    <tr><td><strong>{{ t.col_data_confidence }}</strong>{{ help(t.help_data_confidence) }}</td><td>{{ data_confidence_bar(completeness) }}</td></tr>
-    <tr><td><strong>{{ t.col_sources }}</strong>{{ help(t.help_sources) }}</td><td>{% if completeness.mapping_count == 0 %}<span style="color:#aaa">{{ t.sources_none }}</span>{% elif completeness.verified_mapping_count >= 1 %}<strong>{{ completeness.mapping_count }}</strong> <span class="src-verified">✓ {{ t.sources_verified }}</span>{% else %}<strong>{{ completeness.mapping_count }}</strong> <span class="src-unverified">{{ t.sources_unverified }}</span>{% endif %}</td></tr>
-    <tr><td><strong>{{ t.typical_preparation }}</strong></td><td>{% if ingredient.typical_state %}{{ t.methods.get(ingredient.typical_state) or t.states.get(ingredient.typical_state, ingredient.typical_state) }}{% else %}—{% endif %}</td></tr>
-    {% set raw_cooked_hint = "les deux" if (ingredient.can_eat_raw and ingredient.can_eat_cooked) else ("cru" if ingredient.can_eat_raw else ("cuit" if ingredient.can_eat_cooked else "")) %}
-    <tr><td><strong>{{ t.can_eat_raw }}</strong>{{ flag('cooking', 'raw_cooked', raw_cooked_hint) }}</td><td>{% if ingredient.can_eat_raw is none %}—{% elif ingredient.can_eat_raw %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</td></tr>
-    <tr><td><strong>{{ t.can_be_cooked }}</strong></td><td>{% if ingredient.can_eat_cooked is none %}—{% elif ingredient.can_eat_cooked %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</td></tr>
-    {% if ingredient.serving_mode %}<tr><td><strong>{{ t.serving_mode }}</strong>{{ flag('measures', 'serving_mode') }}</td><td>{{ t.serving_modes.get(ingredient.serving_mode, ingredient.serving_mode) }}{% if ingredient.serving_mode == 'measure' %}{{ help(t.help_serving_mode_measure) }}{% endif %}{% if ingredient.unit_label_en or ingredient.unit_label_fr %} ({{ (ingredient.unit_label_fr if lang == 'fr' else ingredient.unit_label_en) or ingredient.unit_label_en or ingredient.unit_label_fr }}){% endif %}</td></tr>{% endif %}
-    {% if ingredient.display_unit %}<tr><td><strong>{{ t.display_unit }}</strong>{{ flag('measures', 'display_unit', ingredient.display_unit) }}</td><td>{{ ingredient.display_unit }}</td></tr>{% endif %}
-    {% for state_name, meta in ingredient.states.items() %}
-    <tr><td><strong>{{ t.portion }} ({{ t.states.get(state_name, state_name) }})</strong>{% if meta.portion_g %}{{ flag('measures', 'reference_weight', meta.portion_g | int, 'g') }}{% endif %}</td><td>{% if meta.portion_g %}{{ meta.portion_g | int }} g{% else %}—{% endif %}</td></tr>
-    {% if meta.density_g_ml %}<tr><td><strong>{{ t.density }} ({{ t.states.get(state_name, state_name) }})</strong>{{ flag('measures', 'density', "%.2f"|format(meta.density_g_ml)) }}</td><td>{{ "%.2f"|format(meta.density_g_ml) }} g/mL</td></tr>{% endif %}
-    {% endfor %}
-  </table>
-</div>
+<div class="layout-aside">
+<aside>
+  <div class="card">
+    <h2 class="aside-title">{{ t.at_a_glance }}</h2>
+    <dl class="kv">
+      <div class="kv-row"><dt>{{ t.col_data_confidence }}{{ help(t.help_data_confidence, "data-confidence") }}</dt>
+        <dd>{{ meter(completeness.overall, t.dim_tooltip | format(completeness.profile, completeness.sources, completeness.cooking), ok=70, warn=40) }}</dd></div>
+      <div class="kv-row"><dt>{{ t.col_sources }}{{ help(t.help_sources, "sources") }}</dt>
+        <dd>{% if completeness.mapping_count == 0 %}<span class="muted">{{ t.sources_none }}</span>{% elif completeness.verified_mapping_count >= 1 %}{{ completeness.mapping_count }} <span class="text-ok">✓ {{ t.sources_verified }}</span>{% else %}{{ completeness.mapping_count }} <span class="text-warn">{{ t.sources_unverified }}</span>{% endif %}</dd></div>
+      <div class="kv-row"><dt>{{ t.typical_preparation }}</dt>
+        <dd>{% if ingredient.typical_state %}{{ t.methods.get(ingredient.typical_state) or t.states.get(ingredient.typical_state, ingredient.typical_state) }}{% else %}—{% endif %}</dd></div>
+      {% set raw_cooked_hint = "les deux" if (ingredient.can_eat_raw and ingredient.can_eat_cooked) else ("cru" if ingredient.can_eat_raw else ("cuit" if ingredient.can_eat_cooked else "")) %}
+      <div class="kv-row"><dt>{{ t.can_eat_raw }}{{ flag('cooking', 'raw_cooked', raw_cooked_hint) }}</dt>
+        <dd>{% if ingredient.can_eat_raw is none %}—{% elif ingredient.can_eat_raw %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</dd></div>
+      <div class="kv-row"><dt>{{ t.can_be_cooked }}</dt>
+        <dd>{% if ingredient.can_eat_cooked is none %}—{% elif ingredient.can_eat_cooked %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</dd></div>
+      {% if ingredient.serving_mode %}
+      <div class="kv-row"><dt>{{ t.serving_mode }}{{ flag('measures', 'serving_mode') }}</dt>
+        <dd>{{ t.serving_modes.get(ingredient.serving_mode, ingredient.serving_mode) }}{% if ingredient.serving_mode == 'measure' %}{{ help(t.help_serving_mode_measure, "serving-mode") }}{% endif %}{% if ingredient.unit_label_en or ingredient.unit_label_fr %} ({{ (ingredient.unit_label_fr if lang == 'fr' else ingredient.unit_label_en) or ingredient.unit_label_en or ingredient.unit_label_fr }}){% endif %}</dd></div>
+      {% endif %}
+      {% if ingredient.display_unit %}
+      <div class="kv-row"><dt>{{ t.display_unit }}{{ flag('measures', 'display_unit', ingredient.display_unit) }}</dt><dd>{{ ingredient.display_unit }}</dd></div>
+      {% endif %}
+      {% for state_name, meta in ingredient.states.items() %}
+      <div class="kv-row"><dt>{{ t.portion }} ({{ t.states.get(state_name, state_name) }}){% if meta.portion_g %}{{ flag('measures', 'reference_weight', meta.portion_g | int, 'g') }}{% endif %}</dt>
+        <dd>{% if meta.portion_g %}{{ meta.portion_g | int }} g{% else %}—{% endif %}</dd></div>
+      {% if meta.density_g_ml %}
+      <div class="kv-row"><dt>{{ t.density }} ({{ t.states.get(state_name, state_name) }}){{ flag('measures', 'density', meta.density_g_ml | num("%.2f", lang)) }}</dt>
+        <dd>{{ meta.density_g_ml | num("%.2f", lang) }} g/mL</dd></div>
+      {% endif %}
+      {% endfor %}
+    </dl>
+  </div>
 </aside>
 
-<div class="main-col">
-<div hx-get="/ui/ingredients/{{ ingredient.id }}/predictions"
-     hx-trigger="load"
-     hx-swap="outerHTML">
-  <div class="card">
-    <p style="color:#888">{{ t.loading_predictions }}</p>
-  </div>
+<div class="stack">
+<div hx-get="/ui/ingredients/{{ ingredient.id }}/predictions" hx-trigger="load" hx-swap="outerHTML">
+  <section class="card loading-card" aria-busy="true">
+    <p class="card-note">{{ t.loading_predictions }}</p>
+    <span class="skeleton"></span><span class="skeleton"></span><span class="skeleton"></span>
+  </section>
 </div>
 
 {% set training_pairs_by_method = {} %}
@@ -93,565 +101,356 @@
 {% endfor %}
 
 {% if cooking_rows %}
-<div class="card">
-  <h2>{{ t.cooking_relationships }} <span style="font-size:0.8rem;font-weight:400;color:#888">(v2_training_pairs)</span></h2>
-  <table>
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">{{ t.cooking_relationships }}</h2><p class="card-note">{{ t.cooking_subtitle }}</p></div>
+  <div class="table-wrap">
+  <table class="table table-sticky-first">
     <thead>
       <tr>
         <th>{{ t.col_method }}</th>
         <th>{{ t.what_happens }}</th>
-        <th>{{ t.yield_factor }}{{ help(t.help_yield_factor) }}</th>
+        <th class="num">{{ t.yield_factor }} {{ help(t.help_yield_factor, "yield-factor") }}</th>
         <th>{{ t.type }}</th>
         <th>{{ t.confidence }}</th>
-        <th></th>
-        <th style="text-align:right">kcal</th>
-        <th style="text-align:right">{{ t.protein }}</th>
-        <th style="text-align:right">{{ t.fat }}</th>
-        <th style="text-align:right">{{ t.carbs }}</th>
-        <th style="text-align:right">{{ t.water }}</th>
+        <th><span class="visually-hidden">{{ t.mapping_vote_up_tip }}</span></th>
+        <th class="num">kcal</th>
+        <th class="num">{{ t.protein }}</th>
+        <th class="num">{{ t.fat }}</th>
+        <th class="num">{{ t.carbs }}</th>
+        <th class="num">{{ t.water }}</th>
       </tr>
     </thead>
     <tbody>
       {% for row in cooking_rows %}
       {% set yf = row.rel.yield_factor if row.rel else (row.pair.yield_f if row.pair else none) %}
+      {% set cooked = row.pair.cooked if row.pair else {} %}
       <tr>
         <td><span class="badge badge-method-{{ row.method }}">{{ t.methods.get(row.method, row.method) }}</span></td>
-        <td>
-          {% if yf %}
-          {{ t.raw_100g }} → ~{{ (yf * 100) | round | int }} g {{ t.methods.get(row.method, row.method) }}
-          <span style="color:var(--ink-soft);font-size:0.8rem">
-            ({% if yf > 1.02 %}{{ t.gains_weight }}{% elif yf < 0.98 %}{{ t.loses_weight }}{% else %}{{ t.unchanged }}{% endif %})
-          </span>
+        <td class="happens">
+          {% if yf %}{{ t.raw_100g }} → ~{{ (yf * 100) | round | int }} g {{ t.methods.get(row.method, row.method) }}
+          <span class="muted">({% if yf > 1.02 %}{{ t.gains_weight }}{% elif yf < 0.98 %}{{ t.loses_weight }}{% else %}{{ t.unchanged }}{% endif %})</span>
           {% else %}—{% endif %}
         </td>
-        <td>{% if yf %}{{ "%.3f"|format(yf) }}{{ flag('cooking', 'yield', (yf * 100) | round(1), '%') }}{% else %}—{% endif %}</td>
-        <td>
-          {% if row.pair %}
-          {% if row.pair.is_theoretical %}
-          <span style="color:#f39c12;font-size:0.8rem;font-weight:600">{{ t.theoretical }}</span>
-          {% else %}
-          <span style="color:#27ae60;font-size:0.8rem;font-weight:600">{{ t.known }}</span>
-          {% endif %}
-          {% else %}—{% endif %}
-        </td>
-        <td>{% if row.rel %}{{ confidence_cell(row.rel.confidence) }}{% else %}—{% endif %}</td>
-        <td style="white-space:nowrap">{% if row.rel %}{{ rel_vote_widget.relationship_vote_widget(ingredient.id, row.rel.cooking_method, relationship_votes.get(ingredient.id ~ ':' ~ row.rel.cooking_method, {"upvotes": 0, "downvotes": 0})) }}{% endif %}</td>
-        <td style="text-align:right;color:#555">{% if row.pair and row.pair.cooked.energy_kcal is not none %}{{ row.pair.cooked.energy_kcal | round(1) }}{% else %}—{% endif %}</td>
-        <td style="text-align:right;color:#555">{% if row.pair and row.pair.cooked.protein_g is not none %}{{ row.pair.cooked.protein_g | round(1) }} g{% else %}—{% endif %}</td>
-        <td style="text-align:right;color:#555">{% if row.pair and row.pair.cooked.fat_g is not none %}{{ row.pair.cooked.fat_g | round(1) }} g{% else %}—{% endif %}</td>
-        <td style="text-align:right;color:#555">{% if row.pair and row.pair.cooked.carbohydrates_g is not none %}{{ row.pair.cooked.carbohydrates_g | round(1) }} g{% else %}—{% endif %}</td>
-        <td style="text-align:right;color:#555">{% if row.pair and row.pair.cooked.water_g is not none %}{{ row.pair.cooked.water_g | round(1) }} g{% else %}—{% endif %}</td>
+        <td class="num">{% if yf %}{{ yf | num("%.3f", lang) }}{{ flag('cooking', 'yield', (yf * 100) | num("%.1f", lang), '%') }}{% else %}—{% endif %}</td>
+        <td>{% if row.pair %}{% if row.pair.is_theoretical %}<span class="text-warn">{{ t.theoretical }}</span>{% else %}<span class="text-ok">{{ t.known }}</span>{% endif %}{% else %}—{% endif %}</td>
+        <td>{% if row.rel %}{{ confidence_cell(row.rel.confidence) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td class="vote-cell">{% if row.rel %}{{ rel_vote_widget.relationship_vote_widget(ingredient.id, row.rel.cooking_method, relationship_votes.get(ingredient.id ~ ':' ~ row.rel.cooking_method, {"upvotes": 0, "downvotes": 0})) }}{% endif %}</td>
+        <td class="num">{% if cooked.energy_kcal is not none and cooked.energy_kcal is defined %}{{ cooked.energy_kcal | num("%.1f", lang) }}{% else %}—{% endif %}</td>
+        {% for field in ("protein_g", "fat_g", "carbohydrates_g", "water_g") %}
+        <td class="num">{% if cooked[field] is defined and cooked[field] is not none %}{{ cooked[field] | num("%.1f", lang) }} <span class="unit">g</span>{% else %}—{% endif %}</td>
+        {% endfor %}
       </tr>
       {% endfor %}
     </tbody>
   </table>
-</div>
+  </div>
+</section>
 {% endif %}
 
 {% if serving_units or ingredient.absorption_factors %}
-<div style="display:grid;grid-template-columns:repeat(auto-fit, minmax(280px, 1fr));gap:1.5rem;margin-bottom:1.5rem">
+<div class="pair-grid">
   {% if serving_units %}
-  <div class="card" style="margin:0">
-    <h2>{{ t.serving_units }}</h2>
-    <table>
-      <thead><tr><th>{{ t.col_unit }}</th><th>{{ t.col_label }}</th><th>{{ t.col_volume }}</th><th>{{ t.col_weight }}</th></tr></thead>
+  <section class="card card-flush">
+    <div class="card-head"><h2 class="card-title">{{ t.serving_units }}</h2></div>
+    <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>{{ t.col_unit }}</th><th>{{ t.col_label }}</th><th class="num">{{ t.col_volume }}</th><th class="num">{{ t.col_weight }}</th></tr></thead>
       <tbody>
         {% for u in serving_units %}
         <tr>
           <td><code>{{ u.unit }}</code></td>
           <td>{% if lang == 'fr' %}{{ u.label_fr or u.label_en }}{% else %}{{ u.label_en or u.label_fr }}{% endif %}</td>
-          <td>{% if u.volume_ml %}{{ u.volume_ml | int }} mL{% else %}—{% endif %}</td>
-          <td>{{ "%.0f"|format(u.grams) }} g</td>
+          <td class="num">{% if u.volume_ml %}{{ u.volume_ml | int }} mL{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="num">{{ "%.0f"|format(u.grams) }} g</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
-  </div>
+    </div>
+  </section>
   {% endif %}
   {% if ingredient.absorption_factors %}
-  <div class="card" style="margin:0">
-    <h2>{{ t.absorption_factors }}</h2>
-    <p style="font-size:0.78rem;color:#888;margin-bottom:0.5rem">{{ t.absorption_desc }}</p>
-    <table>
-      <thead><tr><th>{{ t.col_nutrient }}</th><th>{{ t.col_factor }}</th></tr></thead>
+  <section class="card card-flush">
+    <div class="card-head"><h2 class="card-title">{{ t.absorption_factors }}</h2><p class="card-note">{{ t.absorption_desc }}</p></div>
+    <table class="table">
+      <thead><tr><th>{{ t.col_nutrient }}</th><th class="num">{{ t.col_factor }}</th></tr></thead>
       <tbody>
         {% for nutrient, factor in ingredient.absorption_factors.items() %}
-        <tr><td>{{ nutrient }}</td><td>{{ "%.2f"|format(factor) }}</td></tr>
+        <tr><td>{{ nutrient }}</td><td class="num">{{ factor | num("%.2f", lang) }}</td></tr>
         {% endfor %}
       </tbody>
     </table>
-  </div>
+  </section>
   {% endif %}
 </div>
 {% endif %}
 
 {% set total_refs = (ciqual_rows|length) + (mccance_rows|length) + (usda_foundation_rows|length) + (usda_sr_rows|length) + (usda_rows|length) + (usda_cooking_yield_rows|length) %}
 {% if total_refs > 0 %}
-<h2 style="font-size:1rem;color:var(--ink-soft);margin-top:1.75rem">{{ t.raw_references_title }}</h2>
-<p style="font-size:0.82rem;color:var(--ink-soft);margin-bottom:1rem">{{ t.raw_references_desc }}</p>
-<div class="card" style="padding:0;overflow:hidden">
-  <div style="display:grid;grid-template-columns:280px 1fr;min-height:400px">
+{# Nutrient rows shown for each source, grouped by section; a field without a format uses "%.2f". #}
+{% set lipids = ["saturated_fat_g", "monounsaturated_fat_g", "polyunsaturated_fat_g", "cholesterol_mg"] %}
+{% set minerals = ["calcium_mg", "iron_mg", "magnesium_mg", "sodium_mg", "potassium_mg", "phosphorus_mg", "zinc_mg"] %}
+{% set vitamins = ["vitamin_a_ug", "vitamin_c_mg", "vitamin_d_ug", "vitamin_b6_mg", "vitamin_b12_ug", "niacin_mg"] %}
+{% set usda_sections = [(t.raw_ref_macronutrients, ["energy_kcal", "protein_g", "fat_g", "carbohydrates_g", "fiber_g"]), (t.raw_ref_lipid_profile, lipids), (t.raw_ref_minerals, minerals), (t.raw_ref_vitamins, vitamins)] %}
+{% set sections = {
+  "ciqual": [(t.raw_ref_macronutrients, ["energy_kcal", "water_g", "proteins_g", "fat_g", "carbohydrates_g", "sugars_g", "fiber_g"]), (t.raw_ref_lipid_profile, lipids), (t.raw_ref_minerals, minerals), (t.raw_ref_vitamins, vitamins)],
+  "mccance": [(t.raw_ref_macronutrients, ["energy_kcal", "energy_kj", "water_g", "protein_g", "fat_g", "carbohydrate_g", "fibre_g"]), (t.raw_ref_lipid_profile, ["saturated_fat_g", "cholesterol_mg"]), (t.raw_ref_minerals, minerals), (t.raw_ref_vitamins, ["vitamin_a_ug", "vitamin_c_mg", "vitamin_d_ug"])],
+  "usda_foundation": usda_sections,
+  "usda_sr": usda_sections,
+  "usda": [("", ["energy_kcal", "protein_g", "fat_g", "carbohydrates_g", "fiber_g", "sodium_mg"])],
+} %}
 
-    <!-- Left: reference list, grouped by cooking_method -->
-    <div style="border-right:1px solid #e5e5e5;overflow-y:auto;max-height:600px">
-      {% macro ref_item(panel_id, source_label, item_label, sub_label="", method="raw") %}
-      <button
-        onclick="selectRef('{{ panel_id }}')"
-        id="btn-{{ panel_id }}"
-        class="ref-btn"
-        style="display:block;width:100%;text-align:left;padding:0.65rem 1rem;border:none;background:none;cursor:pointer;border-bottom:1px solid #f0f0f0;transition:background 120ms"
-      >
-        <span style="display:flex;align-items:center;gap:0.4rem;font-size:0.7rem;font-weight:600;text-transform:uppercase;letter-spacing:0.05em;color:#888;margin-bottom:0.15rem">
-          <span>{{ source_label }}</span>
-          <span class="badge badge-method-{{ method }}" style="font-size:0.6rem;padding:0.05rem 0.4rem;letter-spacing:0.04em">{{ method }}</span>
-        </span>
-        <span style="display:block;font-size:0.85rem;color:#222;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{ item_label }}</span>
-        {% if sub_label %}<span style="display:block;font-size:0.75rem;color:#aaa;margin-top:0.1rem">{{ sub_label }}</span>{% endif %}
-      </button>
-      {% endmacro %}
+{% set entries = [] %}
+{% for row in ciqual_rows %}{% set _ = entries.append({"panel_id": "ciqual-" ~ loop.index0, "source": "ciqual", "row": row, "label": row.alim_nom_fr, "code": row.alim_code, "sub": t.raw_ref_code ~ " " ~ row.alim_code, "extra": "", "per100": t.raw_ref_per_100g_edible, "method": ref_methods["ciqual"].get(row.alim_code|string, "raw")}) %}{% endfor %}
+{% for row in mccance_rows %}{% set _ = entries.append({"panel_id": "mccance-" ~ loop.index0, "source": "mccance", "row": row, "label": row.food_name, "code": row.food_code, "sub": row.food_code, "extra": row.food_group or "", "per100": t.raw_ref_per_100g_edible, "method": ref_methods["mccance"].get(row.food_code|string, "raw")}) %}{% endfor %}
+{% for row in usda_foundation_rows %}{% set _ = entries.append({"panel_id": "usdaf-" ~ loop.index0, "source": "usda_foundation", "row": row, "label": row.description, "code": row.fdc_id, "sub": "FDC " ~ row.fdc_id, "extra": row.food_category or "", "per100": t.raw_ref_per_100g, "method": ref_methods["usda_foundation"].get(row.fdc_id|string, "raw")}) %}{% endfor %}
+{% for row in usda_sr_rows %}{% set _ = entries.append({"panel_id": "usdasr-" ~ loop.index0, "source": "usda_sr", "row": row, "label": row.description, "code": row.fdc_id, "sub": "FDC " ~ row.fdc_id, "extra": row.food_category or "", "per100": t.raw_ref_per_100g, "method": ref_methods["usda_sr"].get(row.fdc_id|string, "raw")}) %}{% endfor %}
+{% for row in usda_rows %}{% set _ = entries.append({"panel_id": "usdafnd-" ~ loop.index0, "source": "usda", "row": row, "label": row.description, "code": row.fdc_id, "sub": "FDC " ~ row.fdc_id, "extra": row.wweia_category or "", "per100": t.raw_ref_per_100g_survey, "method": ref_methods["usda"].get(row.fdc_id|string, "raw")}) %}{% endfor %}
 
-      {% macro method_header(label) %}
-      <div style="padding:0.4rem 1rem;background:#fafafa;border-bottom:1px solid #e5e5e5;font-size:0.7rem;font-weight:700;text-transform:uppercase;letter-spacing:0.05em;color:#555">{{ label }}</div>
-      {% endmacro %}
+{% macro ref_item(panel_id, title, sub, source="", method="") %}
+<li><button type="button" class="split-item ref-btn" id="btn-{{ panel_id }}" aria-pressed="false" aria-controls="panel-{{ panel_id }}" onclick="selectRef('{{ panel_id }}')">
+  <span class="split-item-meta">{% if source %}<span class="badge badge-sm badge-source-{{ source }}">{{ source_labels[source] }}</span>{% else %}<span class="badge badge-sm">USDA Cooking Yields</span>{% endif %}</span>
+  <span class="split-item-title">{{ title }}</span>
+  {% if sub %}<span class="split-item-sub">{{ sub }}</span>{% endif %}
+</button></li>
+{% endmacro %}
 
-      {% set entries = [] %}
-      {% for row in ciqual_rows %}
-        {% set _ = entries.append({
-          "panel_id": "ciqual-" ~ loop.index0,
-          "source_label": "Ciqual",
-          "item_label": row.alim_nom_fr,
-          "sub_label": "code " ~ row.alim_code,
-          "method": ref_methods["ciqual"].get(row.alim_code|string, "raw"),
-        }) %}
-      {% endfor %}
-      {% for row in mccance_rows %}
-        {% set _ = entries.append({
-          "panel_id": "mccance-" ~ loop.index0,
-          "source_label": "McCance",
-          "item_label": row.food_name,
-          "sub_label": row.food_code,
-          "method": ref_methods["mccance"].get(row.food_code|string, "raw"),
-        }) %}
-      {% endfor %}
-      {% for row in usda_foundation_rows %}
-        {% set _ = entries.append({
-          "panel_id": "usdaf-" ~ loop.index0,
-          "source_label": "USDA Foundation",
-          "item_label": row.description,
-          "sub_label": "FDC " ~ row.fdc_id,
-          "method": ref_methods["usda_foundation"].get(row.fdc_id|string, "raw"),
-        }) %}
-      {% endfor %}
-      {% for row in usda_sr_rows %}
-        {% set _ = entries.append({
-          "panel_id": "usdasr-" ~ loop.index0,
-          "source_label": "USDA SR Legacy",
-          "item_label": row.description,
-          "sub_label": "FDC " ~ row.fdc_id,
-          "method": ref_methods["usda_sr"].get(row.fdc_id|string, "raw"),
-        }) %}
-      {% endfor %}
-      {% for row in usda_rows %}
-        {% set _ = entries.append({
-          "panel_id": "usdafnd-" ~ loop.index0,
-          "source_label": "USDA FNDDS",
-          "item_label": row.description,
-          "sub_label": "FDC " ~ row.fdc_id,
-          "method": ref_methods["usda"].get(row.fdc_id|string, "raw"),
-        }) %}
-      {% endfor %}
-
-      {% set method_order = [
-        ("raw", "Raw"),
-        ("dry", "Dry"),
-        ("boiled", "Boiled"),
-        ("steamed", "Steamed"),
-        ("grilled", "Grilled"),
-        ("roasted", "Roasted"),
-        ("fried", "Fried"),
-        ("cooked", "Cooked"),
-      ] %}
-      {% set known_methods = method_order | map(attribute=0) | list %}
-      {% for method, label in method_order %}
+<header class="section-head"><h2 class="section-title">{{ t.raw_references_title }}</h2><p class="section-desc">{{ t.raw_references_desc }}</p></header>
+<section class="card card-flush">
+  <div class="split">
+    <ul class="split-list">
+      {% set method_order = ["raw", "dry", "boiled", "steamed", "grilled", "roasted", "fried", "cooked"] %}
+      {# Group labels come from t.methods, so they follow the page language. #}
+      {% for method in method_order %}
         {% set bucket = entries | selectattr("method", "equalto", method) | list %}
         {% if bucket %}
-          {{ method_header(label) }}
-          {% for entry in bucket %}
-            {{ ref_item(entry.panel_id, entry.source_label, entry.item_label, entry.sub_label, entry.method) }}
-          {% endfor %}
+          <li class="split-group">{{ t.methods[method] }}</li>
+          {% for e in bucket %}{{ ref_item(e.panel_id, e.label, e.sub, e.source, e.method) }}{% endfor %}
         {% endif %}
       {% endfor %}
-      {% set leftover = entries | rejectattr("method", "in", known_methods) | list %}
+      {% set leftover = entries | rejectattr("method", "in", method_order) | list %}
       {% if leftover %}
         {# Catches any cooking_method not yet in method_order, so entries are never silently dropped. #}
-        {{ method_header("Other") }}
-        {% for entry in leftover %}
-          {{ ref_item(entry.panel_id, entry.source_label, entry.item_label, entry.sub_label, entry.method) }}
-        {% endfor %}
+        <li class="split-group">{{ t.raw_ref_other }}</li>
+        {% for e in leftover %}{{ ref_item(e.panel_id, e.label, e.sub, e.source, e.method) }}{% endfor %}
       {% endif %}
-
       {% if usda_cooking_yield_rows %}
-        {{ method_header("USDA Cooking Yields (name match)") }}
-        {% for row in usda_cooking_yield_rows %}
-          {{ ref_item("usdacy-" ~ loop.index0, "USDA Cooking Yield", row.food_description, row.cooking_description) }}
-        {% endfor %}
+        <li class="split-group">{{ t.raw_ref_cooking_yields }}</li>
+        {% for row in usda_cooking_yield_rows %}{{ ref_item("usdacy-" ~ loop.index0, row.food_description, row.cooking_description) }}{% endfor %}
       {% endif %}
-    </div>
+    </ul>
 
-    <!-- Right: nutrient panels -->
-    <div id="ref-detail" style="padding:1.5rem;overflow-y:auto;max-height:600px">
-      <p id="ref-placeholder" style="color:#aaa;font-size:0.9rem;margin-top:2rem;text-align:center">← Select a reference on the left</p>
-
-      {% macro nutrient_row(label, val, fmt="%.2f") %}
-      <tr><td>{{ label }}</td><td>{{ (fmt)|format(val) if val is not none else "—" }}</td></tr>
-      {% endmacro %}
-
-      {% macro section_header(label) %}
-      <tr><td colspan="2" style="background:#f5f5f5;font-size:0.8rem;color:#555;padding:0.3rem 0.5rem"><strong>{{ label }}</strong></td></tr>
-      {% endmacro %}
-
-      {% for row in ciqual_rows %}
-      {% set method = ref_methods["ciqual"].get(row.alim_code|string, "raw") %}
-      <div class="ref-panel" id="panel-ciqual-{{ loop.index0 }}" style="display:none">
-        <h3 style="margin-top:0">{{ row.alim_nom_fr }} <small style="font-size:0.75rem;color:#888;font-weight:normal">· Ciqual · code {{ row.alim_code }}</small>
-          <span class="badge badge-method-{{ method }}" style="font-size:0.7rem;margin-left:0.5rem;vertical-align:middle">{{ method }}</span>
-        </h3>
-        <p style="margin-bottom:0.5rem">{{ vote_widget.mapping_vote_widget(ingredient.id, "ciqual", row.alim_code, method, mapping_votes.get("ciqual:" ~ row.alim_code ~ ":" ~ method, {"upvotes": 0, "downvotes": 0}), dom_suffix="panel") }}{{ flag('other', 'free', "CIQUAL · " ~ row.alim_code, tip=t.feedback_flag_mapping_tip) }}</p>
-        <p style="font-size:0.75rem;color:#999;margin-bottom:0.75rem">Per 100 g edible portion</p>
-        <table><thead><tr><th>Nutrient</th><th>Value</th></tr></thead><tbody>
-          {{ section_header("Macronutrients") }}
-          {{ nutrient_row("Energy (kcal)", row.energy_kcal, "%.1f") }}
-          {{ nutrient_row("Water (g)", row.water_g) }}
-          {{ nutrient_row("Proteins (g)", row.proteins_g) }}
-          {{ nutrient_row("Fat (g)", row.fat_g) }}
-          {{ nutrient_row("Carbohydrates (g)", row.carbohydrates_g) }}
-          {{ nutrient_row("Sugars (g)", row.sugars_g) }}
-          {{ nutrient_row("Fiber (g)", row.fiber_g) }}
-          {{ section_header("Lipid profile") }}
-          {{ nutrient_row("Saturated fat (g)", row.saturated_fat_g) }}
-          {{ nutrient_row("Monounsaturated fat (g)", row.monounsaturated_fat_g) }}
-          {{ nutrient_row("Polyunsaturated fat (g)", row.polyunsaturated_fat_g) }}
-          {{ nutrient_row("Cholesterol (mg)", row.cholesterol_mg) }}
-          {{ section_header("Minerals") }}
-          {{ nutrient_row("Calcium (mg)", row.calcium_mg) }}
-          {{ nutrient_row("Iron (mg)", row.iron_mg) }}
-          {{ nutrient_row("Magnesium (mg)", row.magnesium_mg) }}
-          {{ nutrient_row("Sodium (mg)", row.sodium_mg) }}
-          {{ nutrient_row("Potassium (mg)", row.potassium_mg) }}
-          {{ nutrient_row("Phosphorus (mg)", row.phosphorus_mg) }}
-          {{ nutrient_row("Zinc (mg)", row.zinc_mg) }}
-          {{ section_header("Vitamins") }}
-          {{ nutrient_row("Vitamin A (µg)", row.vitamin_a_ug) }}
-          {{ nutrient_row("Vitamin C (mg)", row.vitamin_c_mg) }}
-          {{ nutrient_row("Vitamin D (µg)", row.vitamin_d_ug) }}
-          {{ nutrient_row("Vitamin B6 (mg)", row.vitamin_b6_mg) }}
-          {{ nutrient_row("Vitamin B12 (µg)", row.vitamin_b12_ug) }}
-          {{ nutrient_row("Niacin (mg)", row.niacin_mg) }}
-        </tbody></table>
+    <div class="split-detail" id="ref-detail">
+      <p id="ref-placeholder" class="card-note">{{ t.raw_ref_placeholder }}</p>
+      {% for e in entries %}
+      <div class="ref-panel" id="panel-{{ e.panel_id }}" hidden>
+        <h3 class="card-title">{{ e.label }}</h3>
+        <div class="detail-meta">
+          <span class="badge badge-source-{{ e.source }}">{{ source_labels[e.source] }}</span>
+          <span class="id-chip">{{ e.sub }}</span>
+          {% if e.extra %}<span class="card-note">{{ e.extra }}</span>{% endif %}
+          <span class="badge badge-method-{{ e.method }}">{{ t.methods.get(e.method, e.method) }}</span>
+          {{ vote_widget.mapping_vote_widget(ingredient.id, e.source, e.code, e.method, mapping_votes.get(e.source ~ ":" ~ e.code ~ ":" ~ e.method, {"upvotes": 0, "downvotes": 0}), dom_suffix="panel") }}{{ flag('other', 'free', (e.source | upper) ~ " · " ~ e.code, tip=t.feedback_flag_mapping_tip) }}
+        </div>
+        <p class="card-note">{{ e.per100 }}</p>
+        <table class="table ref-table">
+          <thead><tr><th>{{ t.col_nutrient }}</th><th class="num">{{ t.raw_ref_col_value }}</th></tr></thead>
+          <tbody>
+            {% for heading, fields in sections[e.source] %}
+            {% if heading %}<tr class="row-section"><td colspan="2">{{ heading }}</td></tr>{% endif %}
+            {% for field in fields %}
+            <tr><td>{{ t.raw_nutrients[field] }}</td><td class="num">{{ e.row[field] | num("%.1f" if field.startswith("energy") else "%.2f", lang) if e.row[field] is not none else "—" }}</td></tr>
+            {% endfor %}
+            {% endfor %}
+          </tbody>
+        </table>
       </div>
       {% endfor %}
-
-      {% for row in mccance_rows %}
-      {% set method = ref_methods["mccance"].get(row.food_code|string, "raw") %}
-      <div class="ref-panel" id="panel-mccance-{{ loop.index0 }}" style="display:none">
-        <h3 style="margin-top:0">{{ row.food_name }} <small style="font-size:0.75rem;color:#888;font-weight:normal">· McCance &amp; Widdowson · {{ row.food_code }}{% if row.food_group %} · {{ row.food_group }}{% endif %}</small>
-          <span class="badge badge-method-{{ method }}" style="font-size:0.7rem;margin-left:0.5rem;vertical-align:middle">{{ method }}</span>
-        </h3>
-        <p style="margin-bottom:0.5rem">{{ vote_widget.mapping_vote_widget(ingredient.id, "mccance", row.food_code, method, mapping_votes.get("mccance:" ~ row.food_code ~ ":" ~ method, {"upvotes": 0, "downvotes": 0}), dom_suffix="panel") }}{{ flag('other', 'free', "MCCANCE · " ~ row.food_code, tip=t.feedback_flag_mapping_tip) }}</p>
-        <p style="font-size:0.75rem;color:#999;margin-bottom:0.75rem">Per 100 g edible portion</p>
-        <table><thead><tr><th>Nutrient</th><th>Value</th></tr></thead><tbody>
-          {{ section_header("Macronutrients") }}
-          {{ nutrient_row("Energy (kcal)", row.energy_kcal, "%.1f") }}
-          {{ nutrient_row("Energy (kJ)", row.energy_kj, "%.1f") }}
-          {{ nutrient_row("Water (g)", row.water_g) }}
-          {{ nutrient_row("Protein (g)", row.protein_g) }}
-          {{ nutrient_row("Fat (g)", row.fat_g) }}
-          {{ nutrient_row("Carbohydrate (g)", row.carbohydrate_g) }}
-          {{ nutrient_row("Fibre (g)", row.fibre_g) }}
-          {{ section_header("Lipid profile") }}
-          {{ nutrient_row("Saturated fat (g)", row.saturated_fat_g) }}
-          {{ nutrient_row("Cholesterol (mg)", row.cholesterol_mg) }}
-          {{ section_header("Minerals") }}
-          {{ nutrient_row("Calcium (mg)", row.calcium_mg) }}
-          {{ nutrient_row("Iron (mg)", row.iron_mg) }}
-          {{ nutrient_row("Magnesium (mg)", row.magnesium_mg) }}
-          {{ nutrient_row("Sodium (mg)", row.sodium_mg) }}
-          {{ nutrient_row("Potassium (mg)", row.potassium_mg) }}
-          {{ nutrient_row("Phosphorus (mg)", row.phosphorus_mg) }}
-          {{ nutrient_row("Zinc (mg)", row.zinc_mg) }}
-          {{ section_header("Vitamins") }}
-          {{ nutrient_row("Vitamin A (µg)", row.vitamin_a_ug) }}
-          {{ nutrient_row("Vitamin C (mg)", row.vitamin_c_mg) }}
-          {{ nutrient_row("Vitamin D (µg)", row.vitamin_d_ug) }}
-        </tbody></table>
-      </div>
-      {% endfor %}
-
-      {% for row in usda_foundation_rows %}
-      {% set method = ref_methods["usda_foundation"].get(row.fdc_id|string, "raw") %}
-      <div class="ref-panel" id="panel-usdaf-{{ loop.index0 }}" style="display:none">
-        <h3 style="margin-top:0">{{ row.description }} <small style="font-size:0.75rem;color:#888;font-weight:normal">· USDA Foundation · FDC {{ row.fdc_id }}{% if row.food_category %} · {{ row.food_category }}{% endif %}</small>
-          <span class="badge badge-method-{{ method }}" style="font-size:0.7rem;margin-left:0.5rem;vertical-align:middle">{{ method }}</span>
-        </h3>
-        <p style="margin-bottom:0.5rem">{{ vote_widget.mapping_vote_widget(ingredient.id, "usda_foundation", row.fdc_id, method, mapping_votes.get("usda_foundation:" ~ row.fdc_id ~ ":" ~ method, {"upvotes": 0, "downvotes": 0}), dom_suffix="panel") }}{{ flag('other', 'free', "USDA_FOUNDATION · " ~ row.fdc_id, tip=t.feedback_flag_mapping_tip) }}</p>
-        <p style="font-size:0.75rem;color:#999;margin-bottom:0.75rem">Per 100 g</p>
-        <table><thead><tr><th>Nutrient</th><th>Value</th></tr></thead><tbody>
-          {{ section_header("Macronutrients") }}
-          {{ nutrient_row("Energy (kcal)", row.energy_kcal, "%.1f") }}
-          {{ nutrient_row("Protein (g)", row.protein_g) }}
-          {{ nutrient_row("Fat (g)", row.fat_g) }}
-          {{ nutrient_row("Carbohydrates (g)", row.carbohydrates_g) }}
-          {{ nutrient_row("Fiber (g)", row.fiber_g) }}
-          {{ section_header("Lipid profile") }}
-          {{ nutrient_row("Saturated fat (g)", row.saturated_fat_g) }}
-          {{ nutrient_row("Monounsaturated fat (g)", row.monounsaturated_fat_g) }}
-          {{ nutrient_row("Polyunsaturated fat (g)", row.polyunsaturated_fat_g) }}
-          {{ nutrient_row("Cholesterol (mg)", row.cholesterol_mg) }}
-          {{ section_header("Minerals") }}
-          {{ nutrient_row("Calcium (mg)", row.calcium_mg) }}
-          {{ nutrient_row("Iron (mg)", row.iron_mg) }}
-          {{ nutrient_row("Magnesium (mg)", row.magnesium_mg) }}
-          {{ nutrient_row("Sodium (mg)", row.sodium_mg) }}
-          {{ nutrient_row("Potassium (mg)", row.potassium_mg) }}
-          {{ nutrient_row("Phosphorus (mg)", row.phosphorus_mg) }}
-          {{ nutrient_row("Zinc (mg)", row.zinc_mg) }}
-          {{ section_header("Vitamins") }}
-          {{ nutrient_row("Vitamin A (µg)", row.vitamin_a_ug) }}
-          {{ nutrient_row("Vitamin C (mg)", row.vitamin_c_mg) }}
-          {{ nutrient_row("Vitamin D (µg)", row.vitamin_d_ug) }}
-          {{ nutrient_row("Vitamin B6 (mg)", row.vitamin_b6_mg) }}
-          {{ nutrient_row("Vitamin B12 (µg)", row.vitamin_b12_ug) }}
-          {{ nutrient_row("Niacin (mg)", row.niacin_mg) }}
-        </tbody></table>
-      </div>
-      {% endfor %}
-
-      {% for row in usda_sr_rows %}
-      {% set method = ref_methods["usda_sr"].get(row.fdc_id|string, "raw") %}
-      <div class="ref-panel" id="panel-usdasr-{{ loop.index0 }}" style="display:none">
-        <h3 style="margin-top:0">{{ row.description }} <small style="font-size:0.75rem;color:#888;font-weight:normal">· USDA SR Legacy · FDC {{ row.fdc_id }}{% if row.food_category %} · {{ row.food_category }}{% endif %}</small>
-          <span class="badge badge-method-{{ method }}" style="font-size:0.7rem;margin-left:0.5rem;vertical-align:middle">{{ method }}</span>
-        </h3>
-        <p style="margin-bottom:0.5rem">{{ vote_widget.mapping_vote_widget(ingredient.id, "usda_sr", row.fdc_id, method, mapping_votes.get("usda_sr:" ~ row.fdc_id ~ ":" ~ method, {"upvotes": 0, "downvotes": 0}), dom_suffix="panel") }}{{ flag('other', 'free', "USDA_SR · " ~ row.fdc_id, tip=t.feedback_flag_mapping_tip) }}</p>
-        <p style="font-size:0.75rem;color:#999;margin-bottom:0.75rem">Per 100 g</p>
-        <table><thead><tr><th>Nutrient</th><th>Value</th></tr></thead><tbody>
-          {{ section_header("Macronutrients") }}
-          {{ nutrient_row("Energy (kcal)", row.energy_kcal, "%.1f") }}
-          {{ nutrient_row("Protein (g)", row.protein_g) }}
-          {{ nutrient_row("Fat (g)", row.fat_g) }}
-          {{ nutrient_row("Carbohydrates (g)", row.carbohydrates_g) }}
-          {{ nutrient_row("Fiber (g)", row.fiber_g) }}
-          {{ section_header("Lipid profile") }}
-          {{ nutrient_row("Saturated fat (g)", row.saturated_fat_g) }}
-          {{ nutrient_row("Monounsaturated fat (g)", row.monounsaturated_fat_g) }}
-          {{ nutrient_row("Polyunsaturated fat (g)", row.polyunsaturated_fat_g) }}
-          {{ nutrient_row("Cholesterol (mg)", row.cholesterol_mg) }}
-          {{ section_header("Minerals") }}
-          {{ nutrient_row("Calcium (mg)", row.calcium_mg) }}
-          {{ nutrient_row("Iron (mg)", row.iron_mg) }}
-          {{ nutrient_row("Magnesium (mg)", row.magnesium_mg) }}
-          {{ nutrient_row("Sodium (mg)", row.sodium_mg) }}
-          {{ nutrient_row("Potassium (mg)", row.potassium_mg) }}
-          {{ nutrient_row("Phosphorus (mg)", row.phosphorus_mg) }}
-          {{ nutrient_row("Zinc (mg)", row.zinc_mg) }}
-          {{ section_header("Vitamins") }}
-          {{ nutrient_row("Vitamin A (µg)", row.vitamin_a_ug) }}
-          {{ nutrient_row("Vitamin C (mg)", row.vitamin_c_mg) }}
-          {{ nutrient_row("Vitamin D (µg)", row.vitamin_d_ug) }}
-          {{ nutrient_row("Vitamin B6 (mg)", row.vitamin_b6_mg) }}
-          {{ nutrient_row("Vitamin B12 (µg)", row.vitamin_b12_ug) }}
-          {{ nutrient_row("Niacin (mg)", row.niacin_mg) }}
-        </tbody></table>
-      </div>
-      {% endfor %}
-
-      {% for row in usda_rows %}
-      {% set method = ref_methods["usda"].get(row.fdc_id|string, "raw") %}
-      <div class="ref-panel" id="panel-usdafnd-{{ loop.index0 }}" style="display:none">
-        <h3 style="margin-top:0">{{ row.description }} <small style="font-size:0.75rem;color:#888;font-weight:normal">· USDA FNDDS · FDC {{ row.fdc_id }}{% if row.wweia_category %} · {{ row.wweia_category }}{% endif %}</small>
-          <span class="badge badge-method-{{ method }}" style="font-size:0.7rem;margin-left:0.5rem;vertical-align:middle">{{ method }}</span>
-        </h3>
-        <p style="margin-bottom:0.5rem">{{ vote_widget.mapping_vote_widget(ingredient.id, "usda", row.fdc_id, method, mapping_votes.get("usda:" ~ row.fdc_id ~ ":" ~ method, {"upvotes": 0, "downvotes": 0}), dom_suffix="panel") }}{{ flag('other', 'free', "USDA · " ~ row.fdc_id, tip=t.feedback_flag_mapping_tip) }}</p>
-        <p style="font-size:0.75rem;color:#999;margin-bottom:0.75rem">Per 100 g — survey data</p>
-        <table><thead><tr><th>Nutrient</th><th>Value</th></tr></thead><tbody>
-          {{ nutrient_row("Energy (kcal)", row.energy_kcal, "%.1f") }}
-          {{ nutrient_row("Protein (g)", row.protein_g) }}
-          {{ nutrient_row("Fat (g)", row.fat_g) }}
-          {{ nutrient_row("Carbohydrates (g)", row.carbohydrates_g) }}
-          {{ nutrient_row("Fiber (g)", row.fiber_g) }}
-          {{ nutrient_row("Sodium (mg)", row.sodium_mg) }}
-        </tbody></table>
-      </div>
-      {% endfor %}
-
       {% for row in usda_cooking_yield_rows %}
-      <div class="ref-panel" id="panel-usdacy-{{ loop.index0 }}" style="display:none">
-        <h3 style="margin-top:0">{{ row.food_description }} <small style="font-size:0.75rem;color:#888;font-weight:normal">· USDA Cooking Yields · {{ row.cooking_description }}</small></h3>
-        <table><thead><tr><th>Metric</th><th>Value</th></tr></thead><tbody>
-          <tr><td>Yield %</td><td>{{ "%.1f"|format(row.cooking_yield_pct) }}</td></tr>
-          <tr><td>Moisture Δ%</td><td>{{ "%+.1f"|format(row.moisture_change_pct) if row.moisture_change_pct is not none else "—" }}</td></tr>
-          <tr><td>Fat Δ%</td><td>{{ "%+.1f"|format(row.fat_change_pct) if row.fat_change_pct is not none else "—" }}</td></tr>
-        </tbody></table>
+      <div class="ref-panel" id="panel-usdacy-{{ loop.index0 }}" hidden>
+        <h3 class="card-title">{{ row.food_description }}</h3>
+        <div class="detail-meta"><span class="badge">USDA Cooking Yields</span><span class="card-note">{{ row.cooking_description }}</span></div>
+        <table class="table ref-table">
+          <thead><tr><th>{{ t.raw_ref_col_metric }}</th><th class="num">{{ t.raw_ref_col_value }}</th></tr></thead>
+          <tbody>
+            <tr><td>{{ t.raw_ref_yield_pct }}</td><td class="num">{{ row.cooking_yield_pct | num("%.1f", lang) }}</td></tr>
+            <tr><td>{{ t.raw_ref_moisture_change }}</td><td class="num">{{ row.moisture_change_pct | num("%+.1f", lang) if row.moisture_change_pct is not none else "—" }}</td></tr>
+            <tr><td>{{ t.raw_ref_fat_change }}</td><td class="num">{{ row.fat_change_pct | num("%+.1f", lang) if row.fat_change_pct is not none else "—" }}</td></tr>
+          </tbody>
+        </table>
       </div>
       {% endfor %}
-
     </div>
   </div>
-</div>
+</section>
 {% endif %}
 
 {% set all_mappings = [] %}
 {% for source, maps in source_mappings.items() %}{% for m in maps %}{% set _ = all_mappings.append(m) %}{% endfor %}{% endfor %}
 {% if all_mappings %}
-<h2 style="font-size:1rem;color:var(--ink-soft);border-top:1px solid var(--line);padding-top:1.75rem;margin-top:2.25rem">{{ t.data_provenance }}</h2>
-<p style="font-size:0.82rem;color:var(--ink-soft);margin-bottom:1rem">
-  {{ t.provenance_desc }}
-</p>
-{% endif %}
-
-{% if all_mappings %}
-<div class="card">
-  <h2>{{ t.source_mappings }}</h2>
-  <table>
-    <thead><tr><th>{{ t.source }}</th><th>{{ t.col_id }}</th><th>{{ t.col_label }}</th><th>{{ t.col_state }}</th><th>{{ t.confidence }}{{ help(t.help_mapping_confidence) }}</th><th></th></tr></thead>
+<header class="section-head section-rule"><h2 class="section-title">{{ t.data_provenance }}</h2><p class="section-desc">{{ t.provenance_desc }}</p></header>
+<section class="card card-flush">
+  <div class="card-head"><h2 class="card-title">{{ t.source_mappings }}</h2><p class="card-note">{{ t.records_count | format(all_mappings | length) }}</p></div>
+  <div class="table-wrap">
+  <table class="table table-stack mapping-table">
+    <thead><tr><th>{{ t.source }}</th><th>{{ t.col_label }}</th><th>{{ t.col_state }}</th><th>{{ t.confidence }} {{ help(t.help_mapping_confidence, "mapping-confidence") }}</th><th><span class="visually-hidden">{{ t.mapping_vote_up_tip }}</span></th></tr></thead>
     <tbody>
       {% for m in all_mappings %}
+      {% set method = m.cooking_method or 'raw' %}
       <tr>
-        <td><span class="badge badge-{{ m.source }}">{{ m.source | upper }}</span></td>
-        <td><code>{{ m.source_id }}</code></td>
-        <td>{{ m.label or "—" }}</td>
-        <td><span class="badge badge-method-{{ m.cooking_method or 'raw' }}" style="font-size:0.65rem">{{ t.methods.get(m.cooking_method or 'raw', m.cooking_method) }}</span></td>
-        <td>{{ confidence_cell(m.confidence) }}</td>
-        <td style="white-space:nowrap">{{ vote_widget.mapping_vote_widget(ingredient.id, m.source, m.source_id, m.cooking_method or 'raw', m.votes) }}{{ flag('other', 'free', (m.source | upper) ~ ' · ' ~ m.source_id, tip=t.feedback_flag_mapping_tip) }}</td>
+        <td class="cell-primary"><span class="source-cell"><span class="badge badge-source-{{ m.source }}">{{ source_labels.get(m.source, m.source | upper) }}</span><span class="id-chip">{{ m.source_id }}</span></span></td>
+        <td data-label="{{ t.col_label }}" class="mapping-label cell-wide">{{ m.label or "—" }}</td>
+        <td data-label="{{ t.col_state }}"><span class="badge badge-method-{{ method }}">{{ t.methods.get(method, m.cooking_method) }}</span></td>
+        <td data-label="{{ t.confidence }}">{{ confidence_cell(m.confidence) }}</td>
+        <td class="vote-cell cell-inline">{{ vote_widget.mapping_vote_widget(ingredient.id, m.source, m.source_id, method, m.votes) }}{{ flag('other', 'free', (m.source | upper) ~ ' · ' ~ m.source_id, tip=t.feedback_flag_mapping_tip) }}</td>
       </tr>
       {% endfor %}
     </tbody>
   </table>
-</div>
+  </div>
+</section>
 {% endif %}
-
 </div>
 </div>
 
-<div id="feedback-modal" class="feedback-overlay" style="display:none" onclick="if (event.target === this) closeFeedback()">
-  <div class="feedback-modal">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem">
-      <h2 style="margin:0">{{ t.feedback_modal_title }}</h2>
-      <button type="button" class="help-tip" style="width:24px;height:24px" onclick="closeFeedback()" aria-label="{{ t.feedback_cancel }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg></button>
+<div id="feedback-modal" class="dialog-backdrop" hidden onclick="if (event.target === this) closeFeedback()">
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="feedback-title">
+    <div class="dialog-head">
+      <h2 class="dialog-title" id="feedback-title">{{ t.feedback_modal_title }}</h2>
+      <button type="button" class="icon-btn" onclick="closeFeedback()" aria-label="{{ t.dialog_close }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
 
-    <div id="feedback-step-category">
-      <p style="font-size:0.85rem;color:var(--ink-soft);margin-bottom:0.75rem">{{ t.feedback_pick_category }}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-bottom:1rem">
+    <div class="dialog-step" id="feedback-step-category">
+      <p class="dialog-step-label">{{ t.feedback_pick_category }}</p>
+      <div class="pill-row">
         {% for cat in feedback_categories %}
-        <button type="button" class="filter-btn" id="fb-cat-{{ cat.code }}" onclick="selectFeedbackCategory('{{ cat.code }}')">{{ cat.label }}</button>
+        <button type="button" class="pill" aria-pressed="false" id="fb-cat-{{ cat.code }}" onclick="selectFeedbackCategory('{{ cat.code }}')">{{ cat.label }}</button>
         {% endfor %}
       </div>
     </div>
 
     {% for cat in feedback_categories %}
-    <div class="fb-errors" id="fb-errors-{{ cat.code }}" style="display:none;margin-bottom:1rem">
-      <p style="font-size:0.85rem;color:var(--ink-soft);margin-bottom:0.5rem">{{ t.feedback_pick_error }}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:0.5rem">
+    <div class="dialog-step fb-errors" id="fb-errors-{{ cat.code }}" hidden>
+      <p class="dialog-step-label">{{ t.feedback_pick_error }}</p>
+      <div class="pill-row">
         {% for err in cat.errors %}
-        <button type="button" class="filter-btn" id="fb-err-{{ cat.code }}-{{ err.code }}" onclick="selectFeedbackError('{{ cat.code }}', '{{ err.code }}')">{{ err.label }}</button>
+        <button type="button" class="pill" aria-pressed="false" id="fb-err-{{ cat.code }}-{{ err.code }}" onclick="selectFeedbackError('{{ cat.code }}', '{{ err.code }}')">{{ err.label }}</button>
         {% endfor %}
       </div>
     </div>
     {% endfor %}
 
-    <form id="feedback-form" style="display:none" hx-post="/ui/ingredients/{{ ingredient.id }}/feedback" hx-target="#feedback-response" hx-swap="innerHTML">
+    <form id="feedback-form" hidden hx-post="/ui/ingredients/{{ ingredient.id }}/feedback" hx-target="#feedback-response" hx-swap="innerHTML">
       <input type="hidden" name="category" id="fb-input-category">
       <input type="hidden" name="code" id="fb-input-code">
-      <div id="fb-current-value" style="display:none;font-size:0.8rem;color:var(--ink-soft);margin-bottom:0.6rem"></div>
+      <p id="fb-current-value" class="field-help" hidden></p>
 
       {% for cat in feedback_categories %}
       {% for err in cat.errors %}
       {% if err.code != 'free' %}
-      <div class="fb-value-input" id="fb-value-{{ cat.code }}-{{ err.code }}" style="display:none;margin-bottom:0.85rem">
-        <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:0.3rem">{{ err.label }}{% if err.suffix %} ({{ err.suffix }}){% endif %}</label>
+      <div class="form-group fb-value-input" id="fb-value-{{ cat.code }}-{{ err.code }}" hidden>
+        <label class="field-label" for="fb-field-{{ cat.code }}-{{ err.code }}">{{ err.label }}{% if err.suffix %} ({{ err.suffix }}){% endif %}</label>
         {% if err.input_kind == 'number' %}
-        <input type="text" inputmode="decimal" name="value" disabled required placeholder="{{ err.suffix or '' }}">
+        <input class="input" id="fb-field-{{ cat.code }}-{{ err.code }}" type="text" inputmode="decimal" name="value" disabled required placeholder="{{ err.suffix or '' }}">
         {% elif err.input_kind == 'number_unit' %}
-        <div style="display:flex;gap:0.5rem">
-          <input type="text" inputmode="decimal" name="value" disabled required style="flex:1">
-          <select name="unit" disabled style="width:100px">
+        <div class="unit-row">
+          <input class="input" id="fb-field-{{ cat.code }}-{{ err.code }}" type="text" inputmode="decimal" name="value" disabled required>
+          <select class="select" name="unit" disabled aria-label="{{ t.col_unit }}">
             {% for u in err.units %}<option value="{{ u }}">{{ u }}</option>{% endfor %}
           </select>
         </div>
         {% elif err.input_kind == 'select' %}
-        <select name="value" disabled required>
+        <select class="select" id="fb-field-{{ cat.code }}-{{ err.code }}" name="value" disabled required>
           <option value=""></option>
           {% for opt in err.options %}<option value="{{ opt.code }}">{{ opt.label }}</option>{% endfor %}
         </select>
         {% else %}
-        <input type="text" name="value" disabled required placeholder="{{ err.placeholder or '' }}">
+        <input class="input" id="fb-field-{{ cat.code }}-{{ err.code }}" type="text" name="value" disabled required placeholder="{{ err.placeholder or '' }}">
         {% endif %}
       </div>
       {% endif %}
       {% endfor %}
       {% endfor %}
 
-      <div style="margin-bottom:1rem">
-        <label style="font-size:0.8rem;font-weight:600;display:block;margin-bottom:0.3rem">{{ t.feedback_comment_label }}</label>
-        <textarea name="comment" id="fb-comment" rows="3" placeholder="{{ t.feedback_comment_placeholder }}"></textarea>
+      <div class="form-group">
+        <label class="field-label" for="fb-comment">{{ t.feedback_comment_label }}</label>
+        <textarea class="input" name="comment" id="fb-comment" rows="3" placeholder="{{ t.feedback_comment_placeholder }}"></textarea>
       </div>
 
-      <div style="display:flex;justify-content:flex-end;gap:0.6rem">
-        <button type="button" class="filter-btn" onclick="closeFeedback()">{{ t.feedback_cancel }}</button>
-        <button type="submit" class="btn">{{ t.feedback_submit }}</button>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-ghost btn-sm" onclick="closeFeedback()">{{ t.feedback_cancel }}</button>
+        <button type="submit" class="btn btn-primary btn-sm">{{ t.feedback_submit }}</button>
       </div>
     </form>
-    <div id="feedback-response"></div>
+    <div id="feedback-response" role="status"></div>
   </div>
 </div>
 
 <script>
   const FEEDBACK_CURRENT_VALUE_LABEL = {{ t.feedback_current_value | tojson }};
+  const modal = document.getElementById('feedback-modal');
+  let feedbackOpener = null;
+
+  function show(el, visible) { if (el) el.hidden = !visible; }
+  function press(selector, isPressed) {
+    document.querySelectorAll(selector).forEach((b) => {
+      const on = isPressed(b);
+      b.classList.toggle('active', on);
+      b.setAttribute('aria-pressed', String(on));
+    });
+  }
 
   function openFeedback(category, code, hintValue, hintUnit) {
-    document.getElementById('feedback-modal').style.display = 'flex';
+    feedbackOpener = document.activeElement;
+    show(modal, true);
     document.getElementById('feedback-response').innerHTML = '';
-    document.getElementById('feedback-step-category').style.display = 'block';
-    document.querySelectorAll('.fb-errors').forEach(el => el.style.display = 'none');
-    document.getElementById('feedback-form').style.display = 'none';
+    show(document.getElementById('feedback-step-category'), true);
+    document.querySelectorAll('.fb-errors').forEach((el) => show(el, false));
+    show(document.getElementById('feedback-form'), false);
+    press('#feedback-step-category .pill', () => false);
     if (category) {
       selectFeedbackCategory(category);
       if (code) selectFeedbackError(category, code, hintValue, hintUnit);
     }
+    const first = modal.querySelector('.pill[aria-pressed="true"]') || modal.querySelector('.pill');
+    if (first) first.focus();
   }
 
   function closeFeedback() {
-    document.getElementById('feedback-modal').style.display = 'none';
+    show(modal, false);
+    if (feedbackOpener) feedbackOpener.focus();
   }
 
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !modal.hidden) closeFeedback();
+  });
+
   function selectFeedbackCategory(category) {
-    document.querySelectorAll('.fb-errors').forEach(el => el.style.display = 'none');
-    document.getElementById('feedback-form').style.display = 'none';
-    document.querySelectorAll('#feedback-step-category .filter-btn').forEach(b => b.classList.toggle('active', b.id === 'fb-cat-' + category));
-    const errBox = document.getElementById('fb-errors-' + category);
-    if (errBox) errBox.style.display = 'block';
+    document.querySelectorAll('.fb-errors').forEach((el) => show(el, false));
+    show(document.getElementById('feedback-form'), false);
+    press('#feedback-step-category .pill', (b) => b.id === 'fb-cat-' + category);
+    show(document.getElementById('fb-errors-' + category), true);
   }
 
   function selectFeedbackError(category, code, hintValue, hintUnit) {
-    document.querySelectorAll('.fb-errors .filter-btn').forEach(b => b.classList.toggle('active', b.id === 'fb-err-' + category + '-' + code));
+    press('.fb-errors .pill', (b) => b.id === 'fb-err-' + category + '-' + code);
     document.getElementById('fb-input-category').value = category;
     document.getElementById('fb-input-code').value = code;
 
-    document.querySelectorAll('.fb-value-input input, .fb-value-input select').forEach(f => f.disabled = true);
-    document.querySelectorAll('.fb-value-input').forEach(el => el.style.display = 'none');
+    document.querySelectorAll('.fb-value-input input, .fb-value-input select').forEach((f) => { f.disabled = true; });
+    document.querySelectorAll('.fb-value-input').forEach((el) => show(el, false));
     const valueBox = document.getElementById('fb-value-' + category + '-' + code);
     if (valueBox) {
-      valueBox.style.display = 'block';
-      valueBox.querySelectorAll('input, select').forEach(f => f.disabled = false);
+      show(valueBox, true);
+      valueBox.querySelectorAll('input, select').forEach((f) => { f.disabled = false; });
     }
 
     const currentValueBox = document.getElementById('fb-current-value');
     if (hintValue) {
       currentValueBox.textContent = FEEDBACK_CURRENT_VALUE_LABEL + ' ' + hintValue + (hintUnit ? ' ' + hintUnit : '');
-      currentValueBox.style.display = 'block';
+      show(currentValueBox, true);
     } else {
-      currentValueBox.style.display = 'none';
+      show(currentValueBox, false);
     }
 
     const comment = document.getElementById('fb-comment');
@@ -660,26 +459,84 @@
       comment.value = '[' + hintValue + '] ';
     }
 
-    document.getElementById('feedback-form').style.display = 'block';
+    show(document.getElementById('feedback-form'), true);
   }
 
   function selectRef(panelId) {
-    document.querySelectorAll('.ref-panel').forEach(p => p.style.display = 'none');
-    document.querySelectorAll('.ref-btn').forEach(b => b.style.background = '');
-    document.getElementById('ref-placeholder').style.display = 'none';
-    const panel = document.getElementById('panel-' + panelId);
-    if (panel) panel.style.display = 'block';
+    document.querySelectorAll('.ref-panel').forEach((p) => show(p, false));
+    document.querySelectorAll('.ref-btn').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    show(document.getElementById('ref-placeholder'), false);
+    show(document.getElementById('panel-' + panelId), true);
     const btn = document.getElementById('btn-' + panelId);
-    if (btn) btn.style.background = '#e2ecdf';
+    if (btn) btn.setAttribute('aria-pressed', 'true');
   }
 
-  const firstBtn = document.querySelector('.ref-btn');
-  if (firstBtn) firstBtn.click();
+  const firstRef = document.querySelector('.ref-btn');
+  if (firstRef) selectRef(firstRef.id.slice(4));
 
-  document.querySelectorAll('.mapping-votes[data-mapping-key]').forEach(function (el) {
+  document.querySelectorAll('.mapping-votes[data-mapping-key]').forEach((el) => {
     if (localStorage.getItem('voted-mapping-' + el.dataset.mappingKey)) {
-      el.querySelectorAll('.vote-seg').forEach(function (b) { b.disabled = true; });
+      el.querySelectorAll('button').forEach((b) => { b.disabled = true; });
     }
   });
+
+  // Toggletips (the "?" buttons). Fixed positioning keeps a bubble from being clipped by a table's
+  // scroll box. A click pins a bubble open, so moving the mouse away does not hide what was asked for.
+  (() => {
+    const GAP = 8;
+    const EDGE = 16;
+    const buttons = [...document.querySelectorAll('[data-toggletip]')];
+    let pinned = null;
+    const bubbleOf = (btn) => document.getElementById(btn.getAttribute('aria-controls'));
+    const isOpen = (btn) => btn.getAttribute('aria-expanded') === 'true';
+
+    function place(btn) {
+      const bubble = bubbleOf(btn);
+      const r = btn.getBoundingClientRect();
+      const width = bubble.offsetWidth;
+      const height = bubble.offsetHeight;
+      const left = Math.max(EDGE, Math.min(r.left + r.width / 2 - width / 2, window.innerWidth - width - EDGE));
+      const below = r.bottom + GAP;
+      const fitsBelow = below + height <= window.innerHeight - EDGE;
+      bubble.style.left = left + 'px';
+      bubble.style.top = (fitsBelow || r.top - GAP - height < EDGE ? below : r.top - GAP - height) + 'px';
+    }
+    function open(btn) {
+      buttons.forEach((other) => { if (other !== btn) close(other); });
+      bubbleOf(btn).hidden = false;
+      btn.setAttribute('aria-expanded', 'true');
+      place(btn);
+    }
+    function close(btn) {
+      bubbleOf(btn).hidden = true;
+      btn.setAttribute('aria-expanded', 'false');
+      if (pinned === btn) pinned = null;
+    }
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        if (pinned === btn) { close(btn); return; }
+        open(btn);
+        pinned = btn;
+      });
+      // :focus-visible is false after a click or tap, so only keyboard focus opens the bubble here;
+      // a tap is handled by the click above.
+      btn.addEventListener('focus', () => { if (btn.matches(':focus-visible')) open(btn); });
+      btn.addEventListener('blur', () => close(btn));
+      btn.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') open(btn); });
+      btn.addEventListener('pointerleave', (e) => {
+        if (e.pointerType === 'mouse' && pinned !== btn && document.activeElement !== btn) close(btn);
+      });
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') buttons.filter(isOpen).forEach(close);
+    });
+    document.addEventListener('click', (e) => {
+      if (!e.target.closest('.toggletip')) buttons.filter(isOpen).forEach(close);
+    });
+    const replace = () => buttons.filter(isOpen).forEach(place);
+    window.addEventListener('scroll', replace, { passive: true, capture: true });
+    window.addEventListener('resize', replace);
+  })();
 </script>
 {% endblock %}

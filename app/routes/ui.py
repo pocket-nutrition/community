@@ -15,10 +15,11 @@ from app import redis_store
 from app.completeness import SOURCES as _SOURCES_WITH_METHOD_GROUPING
 from app.completeness import Completeness, MappingTally, build_completeness, is_verified_mapping
 from app.config import settings
-from app.i18n import LANG_COOKIE, SUPPORTED, i18n_context
+from app.i18n import LANG_COOKIE, SUPPORTED, format_number, format_percent, i18n_context, resolve_lang
 from app.routes.ingredients import _resolve_serving_units
 from app.schemas import CookingRelationship, Ingredient
 from app.search import search_ingredients
+from app.static_assets import static_url
 
 router = APIRouter(prefix="/ui", tags=["ui"])
 templates = Jinja2Templates(directory="app/templates", context_processors=[i18n_context])
@@ -26,7 +27,24 @@ templates = Jinja2Templates(directory="app/templates", context_processors=[i18n_
 # The Knowledge Editor install guide lives in the public docs; /ui/knowledge-editor stays as a
 # redirect for older links.
 KNOWLEDGE_EDITOR_GUIDE_URL = "https://pocketnutrition.org/docs/contribute/knowledge-editor"
+# "Contribute" in the site bar opens the guide that starts with the easy path (report a wrong value);
+# the Knowledge Editor guide stays in the shared footer, under Docs.
+CONTRIBUTE_GUIDE_URL = "https://pocketnutrition.org/docs/contribute/food-dataset"
+# Each data source's name as its publisher writes it, the same in every language.
+SOURCE_LABELS = {
+    "ciqual": "Ciqual",
+    "mccance": "McCance",
+    "usda": "USDA FNDDS",
+    "usda_foundation": "USDA Foundation",
+    "usda_sr": "USDA SR Legacy",
+    "off": "Open Food Facts",
+}
 templates.env.globals["knowledge_editor_guide_url"] = KNOWLEDGE_EDITOR_GUIDE_URL
+templates.env.globals["contribute_guide_url"] = CONTRIBUTE_GUIDE_URL
+templates.env.globals["source_labels"] = SOURCE_LABELS
+templates.env.globals["static_url"] = static_url
+templates.env.filters["num"] = format_number
+templates.env.filters["pct"] = format_percent
 
 _ONE_YEAR = 365 * 24 * 3600
 
@@ -70,6 +88,16 @@ def knowledge_editor_page() -> RedirectResponse:
     return RedirectResponse(KNOWLEDGE_EDITOR_GUIDE_URL, status_code=301)
 
 
+def render_not_found(request: Request, slug: str | None = None) -> HTMLResponse:
+    """The styled 404 page: an unknown ingredient names its ID and offers a search for it."""
+    return templates.TemplateResponse(
+        request, "error.html",
+        {"request": request, "status": 404, "missing_slug": slug,
+         "search_query": slug.replace("_", " ") if slug else ""},
+        status_code=404,
+    )
+
+
 _SORT_KEYS = ("name", "confidence_asc", "confidence_desc")
 DEFAULT_SORT = "confidence_desc"
 
@@ -79,6 +107,7 @@ def ingredients_page(
     request: Request, q: str = "", group: str = "", page: int = 1, sort: str = DEFAULT_SORT,
 ) -> HTMLResponse:
     sort = sort if sort in _SORT_KEYS else DEFAULT_SORT
+    page = max(1, page)
     slugs = _get_slugs(group or None)
     ingredients, completeness, pagination = _paginate(slugs, page, q=q or None, sort=sort)
     group_counts = redis_store.count_ingredients_by_group()
@@ -100,6 +129,7 @@ def ingredients_search(
     request: Request, q: str = "", group: str = "", page: int = 1, sort: str = DEFAULT_SORT,
 ) -> HTMLResponse:
     sort = sort if sort in _SORT_KEYS else DEFAULT_SORT
+    page = max(1, page)
     slugs = _get_slugs(group or None)
     ingredients, completeness, pagination = _paginate(slugs, page, q=q or None, sort=sort)
     response = templates.TemplateResponse(request, "partials/ingredient_rows.html", {
@@ -125,7 +155,8 @@ def ingredients_search(
 async def ingredient_predictions(request: Request, slug: str) -> HTMLResponse:
     data = redis_store.get_ingredient(slug)
     if data is None:
-        return HTMLResponse("<p>Ingredient not found.</p>", status_code=404)
+        # An htmx fragment: the page around it already says what is missing.
+        return HTMLResponse("", status_code=404)
     ingredient = Ingredient(**data)
     relationships = [
         CookingRelationship(**redis_store.get_relationship(r_id, method))
@@ -180,7 +211,7 @@ def _methods_for_source(source: str, slug: str) -> dict[str, str]:
 async def ingredient_detail(request: Request, slug: str) -> HTMLResponse:
     data = redis_store.get_ingredient(slug)
     if data is None:
-        return HTMLResponse("<p>Ingredient not found.</p>", status_code=404)
+        return render_not_found(request, slug)
     ingredient = Ingredient(**data)
     serving_units = _resolve_serving_units(data, redis_store.get_unit_types())
     relationships = [
@@ -238,7 +269,7 @@ async def ingredient_detail(request: Request, slug: str) -> HTMLResponse:
             "mapping_votes": mapping_votes,
             "relationship_votes": relationship_votes,
             "training_pairs": pg_db.get_ingredient_training_pairs(slug),
-            "feedback_categories": feedback_catalog.CATEGORIES,
+            "feedback_categories": feedback_catalog.categories_for(resolve_lang(request)),
         },
     )
 

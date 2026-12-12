@@ -1,0 +1,17 @@
+/* Toggletip: the "?" help buttons of the ingredient page (see the help() macro in
+ * templates/ingredient_detail.html). Tokens only, from vendor/pocket-nutrition.css.
+ * A file of its own, linked from that page, rather than a section of community.css.
+ */
+/* The bubble is position: fixed (placed by the page script) so a table's scroll box cannot clip it.
+   It sits inside a <th> or <dt>, so it resets the header typography it would otherwise inherit. */
+.toggletip { display: inline-block; vertical-align: middle; }
+.icon-btn[data-toggletip][aria-expanded="true"] { background: var(--cream); color: var(--leaf-deep); }
+.toggletip-bubble {
+  position: fixed; z-index: 50; top: 0; left: 0;
+  width: max-content; max-width: min(20rem, calc(100vw - 2rem));
+  padding: 0.65rem 0.85rem;
+  border: 1px solid var(--line); border-radius: var(--radius-sm);
+  background: var(--surface); box-shadow: var(--shadow-button);
+  color: var(--ink); font: 400 0.82rem/1.5 var(--font-body);
+  letter-spacing: normal; text-transform: none; text-align: left; white-space: normal;
+}

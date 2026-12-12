@@ -1,5 +1,5 @@
 {% if ok %}
-<div class="feedback-result feedback-result-ok">✓ {{ message }}</div>
+<div class="notice notice-ok">✓ {{ message }}</div>
 {% else %}
-<div class="feedback-result feedback-result-err">⚠ {{ message }}</div>
+<div class="notice notice-bad" role="alert">⚠ {{ message }}</div>
 {% endif %}

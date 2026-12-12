@@ -1,19 +1,20 @@
-{% macro score_bar(c) %}
-{%- set color = "var(--ok)" if c.overall >= 70 else ("var(--warn)" if c.overall >= 40 else "var(--bad)") -%}
-<span class="conf" title="{{ t.dim_profile }}: {{ c.profile }}% · {{ t.dim_sources }}: {{ c.sources }}% · {{ t.dim_cooking }}: {{ c.cooking }}%"><span style="width:{{ c.overall }}%;background:{{ color }}"></span></span><span style="font-size:0.8rem;color:var(--ink-soft)">{{ c.overall }}%</span>
-{% endmacro %}
+{% macro score_meter(c) %}
+{%- set level = "" if c.overall >= 70 else (" meter-warn" if c.overall >= 40 else " meter-bad") -%}
+<span class="meter{{ level }}" style="--value:{{ c.overall }}%" title="{{ t.dim_tooltip | format(c.profile, c.sources, c.cooking) }}"><span class="meter-track"><span class="meter-fill"></span></span>{{ c.overall | pct(lang) }}</span>
+{%- endmacro %}
 {% macro sources_cell(c) %}
 {%- if c.mapping_count == 0 -%}
-<span style="color:#aaa;font-size:0.82rem">{{ t.sources_none }}</span>
+<span class="muted">{{ t.sources_none }}</span>
 {%- elif c.verified_mapping_count >= 1 -%}
-<span style="font-weight:600">{{ c.mapping_count }}</span> <span class="src-verified">✓ {{ t.sources_verified }}</span>
+<strong>{{ c.mapping_count }}</strong> <span class="text-ok">✓ {{ t.sources_verified }}</span>
 {%- else -%}
-<span style="font-weight:600">{{ c.mapping_count }}</span> <span class="src-unverified">{{ t.sources_unverified }}</span>
+<strong>{{ c.mapping_count }}</strong> <span class="text-warn">{{ t.sources_unverified }}</span>
 {%- endif -%}
 {% endmacro %}
-<table>
+{% if ingredients %}
+<table class="table table-stack">
   <thead>
-    <tr><th>{{ t.col_ingredient }}</th><th>{{ t.col_id }}</th><th>{{ t.col_group }}</th><th>{{ t.col_state }}</th><th>{{ t.col_data_confidence }}</th><th>{{ t.col_sources }}</th></tr>
+    <tr><th>{{ t.col_ingredient }}</th><th>{{ t.col_group }}</th><th>{{ t.col_state }}</th><th>{{ t.col_data_confidence }}</th><th>{{ t.col_sources }}</th></tr>
   </thead>
   <tbody>
     {% for ing in ingredients %}
@@ -23,36 +24,53 @@
       {% set primary_name, secondary_name = ing.name_en, ing.name_fr %}
     {% endif %}
     {% set c = completeness[ing.id] %}
-    <tr class="clickable" onclick="window.location='/ui/ingredients/{{ ing.id }}'">
-      <td>
-        <a class="link cap" href="/ui/ingredients/{{ ing.id }}">{{ primary_name }}</a>
-        {% if secondary_name and secondary_name != primary_name %}
-        <span class="cap" style="display:block;font-size:0.8rem;color:var(--ink-soft)">{{ secondary_name }}</span>
-        {% endif %}
+    <tr class="row-link" onclick="if (!event.target.closest('a')) window.location='/ui/ingredients/{{ ing.id }}'">
+      <td class="cell-primary">
+        <a class="link list-name cap" href="/ui/ingredients/{{ ing.id }}">{{ primary_name }}</a>
+        <span class="list-alt">{% if secondary_name and secondary_name != primary_name %}<span class="cap">{{ secondary_name }}</span>{% endif %}<span class="id-chip">{{ ing.id }}</span></span>
       </td>
-      <td><code style="color:var(--ink-soft)">{{ ing.id }}</code></td>
-      <td><span class="badge badge-{{ ing.food_group }}">{{ t.groups.get(ing.food_group, ing.food_group) }}</span></td>
-      <td style="color:var(--ink-soft)">{% for s in ing.states.keys() %}{{ t.states.get(s, s) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
-      <td>{{ score_bar(c) }}</td>
-      <td>{{ sources_cell(c) }}</td>
+      <td data-label="{{ t.col_group }}"><span class="badge badge-group-{{ ing.food_group }}">{{ t.groups.get(ing.food_group, ing.food_group) }}</span></td>
+      <td data-label="{{ t.col_state }}" class="muted">{% for s in ing.states.keys() %}{{ t.states.get(s, s) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td data-label="{{ t.col_data_confidence }}">{{ score_meter(c) }}</td>
+      <td data-label="{{ t.col_sources }}" class="list-sources">{{ sources_cell(c) }}</td>
     </tr>
-    {% else %}
-    <tr><td colspan="6" style="color:#888;padding:1rem">{% if q %}{{ t.empty_search }}{% else %}{{ t.empty_none }}{% endif %}</td></tr>
     {% endfor %}
   </tbody>
 </table>
 {% if total_pages > 1 %}
-<div class="pagination">
-  <span class="pagination-info">{{ page_start }}–{{ page_end }} {{ t.of }} {{ total }}</span>
-  {% if page > 1 %}
-  <button class="btn-page"
-          hx-get="/ui/ingredients/search?q={{ q|urlencode }}&group={{ group }}&sort={{ sort }}&page={{ page - 1 }}"
-          hx-target="#ingredient-table">{{ t.prev }}</button>
-  {% endif %}
-  {% if page < total_pages %}
-  <button class="btn-page"
-          hx-get="/ui/ingredients/search?q={{ q|urlencode }}&group={{ group }}&sort={{ sort }}&page={{ page + 1 }}"
-          hx-target="#ingredient-table">{{ t.next }}</button>
+{%- set qs = "q=" ~ (q or "") | urlencode ~ "&group=" ~ (group or "") | urlencode ~ "&sort=" ~ (sort or "") | urlencode -%}
+{%- set pages = [] -%}
+{%- for n in range(1, total_pages + 1) -%}
+  {%- if n == 1 or n == total_pages or (n >= page - 1 and n <= page + 1) -%}{%- set _ = pages.append(n) -%}{%- endif -%}
+{%- endfor -%}
+{% macro page_link(n, label, cls="", rel="") -%}
+<a class="page-link{{ cls }}" href="/ui/ingredients?{{ qs }}&amp;page={{ n }}"{% if rel %} rel="{{ rel }}"{% endif %}
+   hx-get="/ui/ingredients/search?{{ qs }}&amp;page={{ n }}" hx-target="#ingredient-table" hx-swap="innerHTML show:#ingredient-table:top"
+   {%- if n == page and not rel %} aria-current="page"{% endif %}>{{ caller() if caller else label }}</a>
+{%- endmacro %}
+<div class="card-foot">
+  <nav class="pagination" aria-label="{{ t.pagination_label }}">
+    <p class="pagination-info">{{ page_start }}–{{ page_end }} {{ t.of }} {{ total }}</p>
+    <ul class="pagination-pages">
+      <li>{% if page > 1 %}{% call page_link(page - 1, "", rel="prev") %}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>{{ t.prev }}{% endcall %}{% else %}<span class="page-link" aria-disabled="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>{{ t.prev }}</span>{% endif %}</li>
+      {% for n in pages %}
+      {% if not loop.first and n - pages[loop.index0 - 1] > 1 %}<li><span class="page-gap" aria-hidden="true">…</span></li>{% endif %}
+      <li>{% call page_link(n, "", cls=" page-num") %}<span class="visually-hidden">{{ t.page_label | format(n) }}</span><span aria-hidden="true">{{ n }}</span>{% endcall %}</li>
+      {% endfor %}
+      <li>{% if page < total_pages %}{% call page_link(page + 1, "", rel="next") %}{{ t.next }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>{% endcall %}{% else %}<span class="page-link" aria-disabled="true">{{ t.next }}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></span>{% endif %}</li>
+    </ul>
+  </nav>
+</div>
+{% endif %}
+{% else %}
+<div class="empty-state">
+  <span class="empty-state-icon"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8.5 11h5"/></svg></span>
+  {% if q %}
+  <p class="empty-state-title">{{ t.empty_search_title | format(q) }}</p>
+  <p class="empty-state-text">{{ t.empty_search }}</p>
+  <a class="btn btn-ghost btn-sm" href="/ui/ingredients">{{ t.clear_search }}</a>
+  {% else %}
+  <p class="empty-state-title">{{ t.empty_none }}</p>
   {% endif %}
 </div>
 {% endif %}
