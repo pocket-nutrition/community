@@ -1,8 +1,7 @@
 """Accent-insensitive, ranked ingredient search.
 
-Field coverage mirrors the knowledge editor's search (id, names, EN/FR
-aliases); diacritics folding, multi-token AND matching and relevance
-ranking are portal additions.
+Covers the id and, in every language, the names, plurals and aliases. Diacritics are folded,
+every word of the query must match, and results are ranked by relevance.
 """
 from __future__ import annotations
 
@@ -23,12 +22,13 @@ def normalize(s: str) -> str:
 
 def _rank(data: dict[str, Any], tokens: list[str], query: str) -> int | None:
     """Return the relevance rank of an ingredient for a query, or None if no match."""
-    names = [normalize(data["id"]), normalize(data["name_en"])]
-    if data.get("name_fr"):
-        names.append(normalize(data["name_fr"]))
+    entries = data["names"].values()
+    names = [normalize(data["id"]), *(normalize(entry["name"]) for entry in entries)]
     aliases = [
-        normalize(a)
-        for a in (data.get("aliases_en") or []) + (data.get("aliases_fr") or [])
+        normalize(label)
+        for entry in entries
+        for label in (entry.get("plural"), *(entry.get("aliases") or []))
+        if label
     ]
     haystack = names + aliases
     if not all(any(token in field for field in haystack) for token in tokens):
@@ -54,7 +54,7 @@ def search_ingredients(ingredients: list[dict[str, Any]], q: str) -> list[dict[s
         return ingredients
     query = " ".join(tokens)
     ranked = [
-        (rank, normalize(data["name_en"]), data)
+        (rank, normalize(data["names"]["en"]["name"]), data)
         for data in ingredients
         if (rank := _rank(data, tokens, query)) is not None
     ]

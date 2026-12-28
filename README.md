@@ -1,6 +1,6 @@
 # Pocket Nutrition — Community Service
 
-A read-only FastAPI app for browsing the `pocket-nutrition/knowledge` ingredient
+A read-only FastAPI app for browsing the [`knowledge`](https://github.com/pocket-nutrition/knowledge) ingredient
 catalogue: ingredients, cooking relationships, source mappings, and user
 feedback reports.
 
@@ -13,14 +13,14 @@ feedback reports.
 - **Serves a browsing UI** in French and English (cookie, then `Accept-Language`):
   ingredient list with search, ingredient detail pages with a data-confidence
   indicator and live nutrition predictions, dataset statistics, a glossary/About
-  page, and a Knowledge Editor page. Visitors can report a data issue on an
-  ingredient and vote on the confidence of a source mapping or a cooking
+  page, and a Knowledge Editor page. Visitors signed in with a
+  Vault account can report a data issue on an ingredient and vote on the confidence of a source mapping or a cooking
   relationship; votes and reports are forwarded to the nutrition API
   (`API_URL`), nothing is stored here.
 - **Exposes a read-only REST API** for ingredient, mapping, and
   cooking-relationship data, for other services to consume.
 - **Optionally enriches pages from PostgreSQL.** If `DATABASE_URL` is set, it
-  reads raw source rows (Ciqual, McCance, USDA) and training pairs to display
+  reads raw source rows and the model's cooked answers to display
   alongside each ingredient. The app works fine without a database configured.
 
 This service only reads from GitHub and writes to Redis — it never writes to
@@ -80,6 +80,8 @@ All configuration is environment-variable driven (see `app/config.py` and
 | `DATABASE_URL` | Optional PostgreSQL connection string for read-only enrichment |
 | `RELOAD_TOKEN` | Bearer token required on `POST /admin/reload` — set this to a strong random value in production |
 | `API_URL` | Base URL of the nutrition API used for predictions, feedback and votes on ingredient pages (defaults to `https://api.pocketnutrition.org`) |
+| `VAULT_URL` | Vault whose accounts can report and vote. The API must trust it (`PN_TRUSTED_VAULTS`) |
+| `ME_URL` | Vault viewer where people sign in; its `DATASET_URL` must be the address of this site |
 
 ## Tests
 

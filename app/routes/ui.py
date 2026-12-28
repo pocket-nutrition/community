@@ -5,16 +5,19 @@ import asyncio
 from urllib.parse import urlencode
 
 import httpx
-from fastapi import APIRouter, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 
+from app import contributor
 from app import db as pg_db
 from app import feedback_catalog
 from app import redis_store
+from app.completeness import EFSA_FCDB_SOURCES
 from app.completeness import SOURCES as _SOURCES_WITH_METHOD_GROUPING
 from app.completeness import Completeness, MappingTally, build_completeness, is_verified_mapping
 from app.config import settings
+from app.contributor import ApiAnswer, Session
 from app.i18n import LANG_COOKIE, SUPPORTED, format_number, format_percent, i18n_context, resolve_lang
 from app.routes.ingredients import _resolve_serving_units
 from app.schemas import CookingRelationship, Ingredient
@@ -22,7 +25,7 @@ from app.search import search_ingredients
 from app.static_assets import static_url
 
 router = APIRouter(prefix="/ui", tags=["ui"])
-templates = Jinja2Templates(directory="app/templates", context_processors=[i18n_context])
+templates = Jinja2Templates(directory="app/templates", context_processors=[i18n_context, contributor.session_context])
 
 # The Knowledge Editor install guide lives in the public docs; /ui/knowledge-editor stays as a
 # redirect for older links.
@@ -37,6 +40,14 @@ SOURCE_LABELS = {
     "usda": "USDA FNDDS",
     "usda_foundation": "USDA Foundation",
     "usda_sr": "USDA SR Legacy",
+    "bls": "BLS",
+    "nevo": "NEVO",
+    "matvaretabellen": "Matvaretabellen",
+    "livsmedelsverket": "Livsmedelsverket",
+    "frida": "Frida",
+    "fineli": "Fineli",
+    "isgem": "ÍSGEM",
+    "crea": "CREA",
     "off": "Open Food Facts",
 }
 templates.env.globals["knowledge_editor_guide_url"] = KNOWLEDGE_EDITOR_GUIDE_URL
@@ -169,7 +180,7 @@ async def ingredient_predictions(request: Request, slug: str) -> HTMLResponse:
 
     async def fetch_method(client: httpx.AsyncClient, method: str) -> tuple[str, dict | str]:
         payload = [{
-            "name": ingredient.name_en,
+            "name": ingredient.name("en"),
             "ingredientId": ingredient.id,
             "quantity": 100.0,
             "unit": "g",
@@ -228,6 +239,10 @@ async def ingredient_detail(request: Request, slug: str) -> HTMLResponse:
     usda_ids = [m["source_id"] for m in source_mappings["usda"]]
     usda_foundation_ids = [m["source_id"] for m in source_mappings["usda_foundation"]]
     usda_sr_ids = [m["source_id"] for m in source_mappings["usda_sr"]]
+    bls_ids = [m["source_id"] for m in source_mappings["bls"]]
+    efsa_fcdb_ids = {
+        source: [m["source_id"] for m in source_mappings[source]] for source in EFSA_FCDB_SOURCES
+    }
     ref_methods = {
         source: _methods_for_source(source, slug)
         for source in _SOURCES_WITH_METHOD_GROUPING
@@ -264,7 +279,9 @@ async def ingredient_detail(request: Request, slug: str) -> HTMLResponse:
             "usda_rows": pg_db.get_usda_rows(usda_ids),
             "usda_foundation_rows": pg_db.get_usda_foundation_rows(usda_foundation_ids),
             "usda_sr_rows": pg_db.get_usda_sr_rows(usda_sr_ids),
-            "usda_cooking_yield_rows": pg_db.get_usda_cooking_yield_rows(ingredient.name_en),
+            "bls_rows": pg_db.get_bls_rows(bls_ids),
+            "efsa_fcdb_rows": pg_db.get_efsa_fcdb_rows(efsa_fcdb_ids),
+            "usda_cooking_yield_rows": pg_db.get_usda_cooking_yield_rows(ingredient.name("en")),
             "ref_methods": ref_methods,
             "mapping_votes": mapping_votes,
             "relationship_votes": relationship_votes,
@@ -274,18 +291,23 @@ async def ingredient_detail(request: Request, slug: str) -> HTMLResponse:
     )
 
 
-async def _post_feedback(payload: dict) -> bool:
+async def _post_feedback(payload: dict, session: Session) -> ApiAnswer:
     """Forward a feedback report to pocket-nutrition-api, which owns the feedback_report
     table. Community never writes it directly — see FeedbackReport.kt's doc comment."""
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{settings.api_url}/feedback", json=payload, timeout=5.0)
-        return resp.status_code == 201
-    except httpx.HTTPError:
-        return False
+    return await contributor.call_api("POST", "/feedback", session, json=payload)
 
 
-@router.post("/ingredients/{slug}/feedback", response_class=HTMLResponse)
+def _feedback_result(
+    request: Request, message: str, status: int, ok: bool = False, offer_signin: bool = False,
+) -> HTMLResponse:
+    return templates.TemplateResponse(
+        request, "partials/feedback_result.html",
+        {"request": request, "ok": ok, "message": message, "offer_signin": offer_signin}, status_code=status,
+    )
+
+
+@router.post("/ingredients/{slug}/feedback", response_class=HTMLResponse,
+             dependencies=[Depends(contributor.require_same_site)])
 async def submit_feedback(
     request: Request,
     slug: str,
@@ -300,54 +322,69 @@ async def submit_feedback(
 
     valid_codes = feedback_catalog.CODES_BY_CATEGORY.get(category)
     if valid_codes is None or code not in valid_codes:
-        return templates.TemplateResponse(
-            request,
-            "partials/feedback_result.html", {"request": request, "ok": False, "message": t["feedback_error_invalid"]},
-            status_code=400,
-        )
+        return _feedback_result(request, t["feedback_error_invalid"], 400)
 
     data = redis_store.get_ingredient(slug)
     if data is None:
         raise HTTPException(status_code=404, detail="Ingredient not found")
     ingredient = Ingredient(**data)
-    reported_name = (ingredient.name_fr if lang == "fr" else ingredient.name_en) or ingredient.name_en
+    reported_name = ingredient.name(lang)
 
     value = value.strip()
     comment = comment.strip()
     is_free_comment = category == "other" and code == "free"
     if is_free_comment:
         if not comment:
-            return templates.TemplateResponse(
-                request,
-                "partials/feedback_result.html", {"request": request, "ok": False, "message": t["feedback_error_empty"]},
-                status_code=400,
-            )
+            return _feedback_result(request, t["feedback_error_empty"], 400)
         corrections = []
     else:
         if not value:
-            return templates.TemplateResponse(
-                request,
-                "partials/feedback_result.html", {"request": request, "ok": False, "message": t["feedback_error_empty"]},
-                status_code=400,
-            )
+            return _feedback_result(request, t["feedback_error_empty"], 400)
         corrections = [{"category": category, "code": code, "value": value, "unit": unit.strip() or None}]
 
     payload = {
         "name": reported_name,
+        "ingredientId": ingredient.id,
         "corrections": corrections,
         "comment": comment or None,
         "sourceSurface": "community",
     }
-    ok = await _post_feedback(payload)
-    return templates.TemplateResponse(
-        request,
-        "partials/feedback_result.html",
-        {"request": request, "ok": ok, "message": t["feedback_success"] if ok else t["feedback_error_server"]},
-        status_code=200 if ok else 502,
+    session = contributor.current_session(request)
+    answer = await _post_feedback(payload, session) if session else ApiAnswer(error="account_required")
+    if answer.is_ok:
+        return _feedback_result(request, t["feedback_success"], 200, ok=True)
+    response = _feedback_result(
+        request, contributor.refusal_message(answer, t, "feedback_error_server"),
+        contributor.REFUSED_STATUS.get(answer.error or "", 502), offer_signin=contributor.is_signed_out(answer),
     )
+    if contributor.is_signed_out(answer):
+        contributor.close_session(response)
+    return response
 
 
 _VALID_VOTE_DIRECTIONS = {"up", "down"}
+
+
+def _vote_result(
+    request: Request, template: str, answer: ApiAnswer, votes: dict | None, direction: str, context: dict,
+) -> HTMLResponse:
+    """The vote buttons again: with the new totals, or the current ones and why the vote was refused."""
+    t = i18n_context(request)["t"]
+    response = templates.TemplateResponse(
+        request, template,
+        {
+            "request": request,
+            **context,
+            "votes": votes or {"upvotes": 0, "downvotes": 0},
+            "chosen": direction if answer.is_ok else None,
+            "error": None if answer.is_ok else contributor.refusal_message(answer, t, "mapping_vote_error"),
+            "offer_signin": contributor.is_signed_out(answer),
+        },
+        status_code=200 if answer.is_ok else contributor.REFUSED_STATUS.get(answer.error or "", 502),
+    )
+    if contributor.is_signed_out(answer):
+        contributor.close_session(response)
+    return response
 
 
 def _mapping_vote_key(mapping: dict) -> str:
@@ -373,20 +410,14 @@ async def _get_mapping_votes(keys: list[str]) -> dict[str, dict]:
         return {}
 
 
-async def _post_mapping_vote(payload: dict) -> dict | None:
+async def _post_mapping_vote(payload: dict, session: Session) -> ApiAnswer:
     """Forward a confidence vote to pocket-nutrition-api, which owns the mapping_vote_tally
     table. Community never writes it directly — same side-channel pattern as _post_feedback."""
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{settings.api_url}/mappings/vote", json=payload, timeout=5.0)
-        if resp.status_code != 201:
-            return None
-        return resp.json()
-    except httpx.HTTPError:
-        return None
+    return await contributor.call_api("POST", "/mappings/vote", session, json=payload)
 
 
-@router.post("/ingredients/{slug}/mappings/vote", response_class=HTMLResponse)
+@router.post("/ingredients/{slug}/mappings/vote", response_class=HTMLResponse,
+             dependencies=[Depends(contributor.require_same_site)])
 async def vote_mapping(
     request: Request,
     slug: str,
@@ -410,21 +441,12 @@ async def vote_mapping(
         "direction": direction,
         "sourceSurface": "community",
     }
-    tally = await _post_mapping_vote(payload)
-    return templates.TemplateResponse(
-        request,
-        "partials/mapping_vote.html",
-        {
-            "request": request,
-            "ingredient_id": slug,
-            "source": source,
-            "source_id": source_id,
-            "cooking_method": cooking_method,
-            "votes": tally or {"upvotes": 0, "downvotes": 0},
-            "ok": tally is not None,
-            "dom_suffix": dom_suffix,
-        },
-        status_code=200 if tally is not None else 502,
+    session = contributor.current_session(request)
+    answer = await _post_mapping_vote(payload, session) if session else ApiAnswer(error="account_required")
+    votes = answer.body if answer.is_ok else (await _get_mapping_votes([f"{source}:{source_id}:{cooking_method}"])).get(f"{source}:{source_id}:{cooking_method}")
+    return _vote_result(
+        request, "partials/mapping_vote.html", answer, votes, direction,
+        {"ingredient_id": slug, "source": source, "source_id": source_id, "cooking_method": cooking_method, "dom_suffix": dom_suffix},
     )
 
 
@@ -451,21 +473,14 @@ async def _get_relationship_votes(keys: list[str]) -> dict[str, dict]:
         return {}
 
 
-async def _post_relationship_vote(payload: dict) -> dict | None:
-    """Forward a confidence vote to pocket-nutrition-api, which owns the
-    relationship_vote_tally table. Community never writes it directly — same side-channel
-    pattern as _post_feedback / _post_mapping_vote."""
-    try:
-        async with httpx.AsyncClient() as client:
-            resp = await client.post(f"{settings.api_url}/relationships/vote", json=payload, timeout=5.0)
-        if resp.status_code != 201:
-            return None
-        return resp.json()
-    except httpx.HTTPError:
-        return None
+async def _post_relationship_vote(payload: dict, session: Session) -> ApiAnswer:
+    """Forward a confidence vote to pocket-nutrition-api, which owns the relationship_vote_tally
+    table. Community never writes it directly — same side-channel pattern as _post_feedback."""
+    return await contributor.call_api("POST", "/relationships/vote", session, json=payload)
 
 
-@router.post("/ingredients/{slug}/relationships/vote", response_class=HTMLResponse)
+@router.post("/ingredients/{slug}/relationships/vote", response_class=HTMLResponse,
+             dependencies=[Depends(contributor.require_same_site)])
 async def vote_relationship(
     request: Request,
     slug: str,
@@ -486,19 +501,12 @@ async def vote_relationship(
         "direction": direction,
         "sourceSurface": "community",
     }
-    tally = await _post_relationship_vote(payload)
-    return templates.TemplateResponse(
-        request,
-        "partials/relationship_vote.html",
-        {
-            "request": request,
-            "ingredient_id": slug,
-            "cooking_method": cooking_method,
-            "votes": tally or {"upvotes": 0, "downvotes": 0},
-            "ok": tally is not None,
-            "dom_suffix": dom_suffix,
-        },
-        status_code=200 if tally is not None else 502,
+    session = contributor.current_session(request)
+    answer = await _post_relationship_vote(payload, session) if session else ApiAnswer(error="account_required")
+    votes = answer.body if answer.is_ok else (await _get_relationship_votes([f"{slug}:{cooking_method}"])).get(f"{slug}:{cooking_method}")
+    return _vote_result(
+        request, "partials/relationship_vote.html", answer, votes, direction,
+        {"ingredient_id": slug, "cooking_method": cooking_method, "dom_suffix": dom_suffix},
     )
 
 

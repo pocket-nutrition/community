@@ -12,7 +12,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import settings
 from app.loader import reload
-from app.routes import admin, ingredients, mappings, relationships, ui
+from app.routes import account, admin, ingredients, mappings, relationships, ui
 from app.static_assets import STATIC_DIR, VersionedStaticFiles
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
@@ -40,6 +40,7 @@ app.include_router(mappings.router)
 app.include_router(relationships.router)
 app.include_router(admin.router)
 app.include_router(ui.router)
+app.include_router(account.router)
 
 
 # Machine clients keep FastAPI's JSON errors; a person opening a page gets the styled error page.

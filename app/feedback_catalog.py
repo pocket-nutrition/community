@@ -5,12 +5,12 @@ FeedbackCatalog: five categories of common mistakes, each listing specific error
 with the input its value needs. Category/error codes MUST stay in sync with the api
 allowlist (FeedbackController.CODES_BY_CATEGORY) or submissions are rejected with 400.
 
-Labels are transcribed from pocket-nutrition-contracts strings/fr.json, the copy deck
-every client follows: `label` is the deck's `fr`, `label_en` its `en` (and `placeholder` /
-`placeholder_en` its `placeholder` / `placeholderEn`). tests/test_feedback_catalog.py
-compares them with the deck when a sibling contracts checkout is present. The French
-keeps the deck's straight apostrophes. The surrounding chrome (buttons, modal copy) is
-translated via app.i18n.
+Labels are transcribed from the copy deck of pocket-nutrition-contracts, which the apps
+follow: `label` and `placeholder` from strings/fr.json, `label_en` and `placeholder_en`
+from strings/en.json, under feedback.category, .error, .placeholder and .option.
+tests/test_feedback_catalog.py compares them with the deck when a sibling contracts
+checkout is present. The French here keeps straight apostrophes and ordinary spaces. The
+surrounding chrome (buttons, modal copy) is translated via app.i18n.
 """
 from __future__ import annotations
 
@@ -239,3 +239,12 @@ CATEGORIES_EN: list[FeedbackCategory] = [
 def categories_for(lang: str) -> list[FeedbackCategory]:
     """The catalog with `label` and `placeholder` in `lang` ("en" or "fr"). Codes never change."""
     return CATEGORIES_EN if lang == "en" else CATEGORIES
+
+
+def error_label(category: str, code: str, lang: str) -> str:
+    """"Category › error" for a stored correction; its bare code when the catalog no longer has it."""
+    for cat in categories_for(lang):
+        for err in cat.errors:
+            if (cat.code, err.code) == (category, code):
+                return f"{cat.label} › {err.label}"
+    return code

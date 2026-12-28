@@ -8,7 +8,13 @@ from __future__ import annotations
 
 from typing import Any, NamedTuple
 
-SOURCES: tuple[str, ...] = ("ciqual", "mccance", "usda", "usda_foundation", "usda_sr")
+# National tables read from the EFSA EU Food Composition Database snapshot (efsa_fcdb_foods).
+EFSA_FCDB_SOURCES: tuple[str, ...] = (
+    "nevo", "matvaretabellen", "livsmedelsverket", "frida", "fineli", "isgem", "crea",
+)
+SOURCES: tuple[str, ...] = (
+    "ciqual", "mccance", "usda", "usda_foundation", "usda_sr", "bls", *EFSA_FCDB_SOURCES,
+)
 
 
 class MappingTally(NamedTuple):
@@ -36,7 +42,7 @@ def ingredient_needs_cooking(ingredient: dict[str, Any]) -> bool:
 
 def _score_profile(ingredient: dict[str, Any]) -> int:
     score = 0
-    if ingredient.get("name_fr"):
+    if "fr" in (ingredient.get("names") or {}):
         score += 40
     if ingredient.get("typical_state"):
         score += 30

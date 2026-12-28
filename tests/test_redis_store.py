@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from app import redis_store
 
-_CHICKEN = {"id": "chicken_breast", "name_en": "Chicken breast", "food_group": "meat", "states": {"raw": {}}}
-_BROCCOLI = {"id": "broccoli", "name_en": "Broccoli", "food_group": "vegetable", "states": {"raw": {}}}
+_CHICKEN = {"id": "chicken_breast", "names": {"en": {"name": "Chicken breast"}}, "food_group": "meat", "states": {"raw": {}}}
+_BROCCOLI = {"id": "broccoli", "names": {"en": {"name": "Broccoli"}}, "food_group": "vegetable", "states": {"raw": {}}}
 
 
 def test_set_and_get_ingredient(fake_redis):
@@ -43,8 +43,7 @@ def test_list_relationship_keys(fake_redis):
 def test_set_and_get_recipe(fake_redis):
     recipe = {
         "id": "raclette",
-        "name_en": "traditional raclette",
-        "name_fr": "raclette traditionnelle",
+        "names": {"en": {"name": "traditional raclette"}, "fr": {"name": "raclette traditionnelle"}},
         "components": [
             {"ingredient_id": "potato", "weight_g": 200, "cooking_method": "boiled"},
             {"ingredient_id": "raclette_cheese", "weight_g": 100, "cooking_method": "grilled"},
@@ -108,7 +107,7 @@ def test_list_unlinked_mappings_pagination(fake_redis):
 
 
 def test_get_dashboard_stats(fake_redis):
-    redis_store.set_ingredient("chicken_breast", {**_CHICKEN, "name_fr": "Blanc de poulet"})
+    redis_store.set_ingredient("chicken_breast", {**_CHICKEN, "names": {**_CHICKEN["names"], "fr": {"name": "Blanc de poulet"}}})
     redis_store.set_ingredient("broccoli", _BROCCOLI)
     redis_store.set_mapping({"source": "ciqual", "source_id": "1", "label": "Poulet", "canonical_ingredient_id": "chicken_breast"})
     redis_store.set_mapping({"source": "ciqual", "source_id": "2", "label": "Composite", "canonical_ingredient_id": "_composite"})

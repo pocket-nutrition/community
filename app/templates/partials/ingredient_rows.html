@@ -18,11 +18,7 @@
   </thead>
   <tbody>
     {% for ing in ingredients %}
-    {% if lang == 'fr' and ing.name_fr %}
-      {% set primary_name, secondary_name = ing.name_fr, ing.name_en %}
-    {% else %}
-      {% set primary_name, secondary_name = ing.name_en, ing.name_fr %}
-    {% endif %}
+    {% set primary_name, secondary_name = ing.name(lang), ing.other_name(lang) %}
     {% set c = completeness[ing.id] %}
     <tr class="row-link" onclick="if (!event.target.closest('a')) window.location='/ui/ingredients/{{ ing.id }}'">
       <td class="cell-primary">

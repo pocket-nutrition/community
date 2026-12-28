@@ -279,6 +279,7 @@ h2.pn { font-size: clamp(2.1rem, 4vw, 3.2rem); }
 .badge-source-usda_foundation { background: var(--sea);       color: var(--surface); }
 .badge-source-usda_sr         { background: var(--surface);   color: var(--on-sea); box-shadow: inset 0 0 0 1.5px var(--sea); }
 .badge-source-off             { background: var(--carrot-soft); color: var(--on-warn); }
+.badge-source-bls             { background: var(--ok-soft);   color: var(--on-ok); }
 
 /* Food groups. */
 .badge-group-meat, .badge-group-processed_meat, .badge-group-sauce { background: var(--bad-soft); color: var(--on-bad); }

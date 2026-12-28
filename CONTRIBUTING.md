@@ -32,10 +32,10 @@ unreachable, startup logs a warning and continues (see `app/main.py`).
 ## Pointing at Your Own Knowledge Fork
 
 By default the service reads its ingredient catalogue directly from the real
-public `pocket-nutrition/knowledge` repository on GitHub — no token needed for
+public [`knowledge`](https://github.com/pocket-nutrition/knowledge) repository on GitHub — no token needed for
 read access. To develop against your own fork instead:
 
-1. Fork `pocket-nutrition/knowledge` on GitHub.
+1. Fork [`knowledge`](https://github.com/pocket-nutrition/knowledge) on GitHub.
 2. Set the following in your `.env`:
 
    ```bash

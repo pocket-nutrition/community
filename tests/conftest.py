@@ -37,6 +37,21 @@ def mock_relationship_votes():
         yield
 
 
+TOKEN = "pnc_" + "a" * 43
+
+
+def sign_in(client, moderator: bool = False) -> None:
+    """The cookie this site sets at the end of a sign-in."""
+    from app import contributor
+    client.cookies.set(contributor.SESSION_COOKIE, contributor._encode({"token": TOKEN, "moderator": moderator}))
+
+
+@pytest.fixture
+def signed_in(client):
+    sign_in(client)
+    return client
+
+
 @pytest.fixture
 def client(fake_redis, mock_github_client):
     with TestClient(app) as c:

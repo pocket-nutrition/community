@@ -17,13 +17,9 @@
 {% macro help(text, key) %}<span class="toggletip"><button type="button" class="icon-btn icon-btn-outline" data-toggletip aria-expanded="false" aria-controls="help-{{ key }}" aria-describedby="help-{{ key }}" aria-label="{{ t.help_button }}">?</button><span class="toggletip-bubble" id="help-{{ key }}" role="tooltip" hidden>{{ text }}</span></span>{% endmacro %}
 {% macro flag_icon() %}<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>{% endmacro %}
 {% macro flag(category, code, hint_value="", hint_unit="", tip=none) %}{% set tip = tip or t.feedback_flag_tip %}<button type="button" class="icon-btn icon-btn-warn" title="{{ tip }}" aria-label="{{ tip }}" onclick="openFeedback('{{ category }}', '{{ code }}', '{{ hint_value }}', '{{ hint_unit }}')">{{ flag_icon() }}</button>{% endmacro %}
-{% if lang == 'fr' and ingredient.name_fr %}
-  {% set primary_name, secondary_name = ingredient.name_fr, ingredient.name_en %}
-  {% set alias_list = ingredient.aliases_fr + ingredient.aliases_en %}
-{% else %}
-  {% set primary_name, secondary_name = ingredient.name_en, ingredient.name_fr %}
-  {% set alias_list = ingredient.aliases_en + ingredient.aliases_fr %}
-{% endif %}
+{% set primary_name, secondary_name = ingredient.name(lang), ingredient.other_name(lang) %}
+{% set alias_list = ingredient.all_aliases(lang) %}
+{% set item_label = ingredient.unit_label(lang) %}
 {% set group_label = t.groups.get(ingredient.food_group, ingredient.food_group) %}
 <header class="ingredient-head">
   <div class="page-head-row">
@@ -61,7 +57,7 @@
         <dd>{% if ingredient.can_eat_cooked is none %}—{% elif ingredient.can_eat_cooked %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</dd></div>
       {% if ingredient.serving_mode %}
       <div class="kv-row"><dt>{{ t.serving_mode }}{{ flag('measures', 'serving_mode') }}</dt>
-        <dd>{{ t.serving_modes.get(ingredient.serving_mode, ingredient.serving_mode) }}{% if ingredient.serving_mode == 'measure' %}{{ help(t.help_serving_mode_measure, "serving-mode") }}{% endif %}{% if ingredient.unit_label_en or ingredient.unit_label_fr %} ({{ (ingredient.unit_label_fr if lang == 'fr' else ingredient.unit_label_en) or ingredient.unit_label_en or ingredient.unit_label_fr }}){% endif %}</dd></div>
+        <dd>{{ t.serving_modes.get(ingredient.serving_mode, ingredient.serving_mode) }}{% if ingredient.serving_mode == 'measure' %}{{ help(t.help_serving_mode_measure, "serving-mode") }}{% endif %}{% if item_label %} ({{ item_label }}){% endif %}</dd></div>
       {% endif %}
       {% if ingredient.display_unit %}
       <div class="kv-row"><dt>{{ t.display_unit }}{{ flag('measures', 'display_unit', ingredient.display_unit) }}</dt><dd>{{ ingredient.display_unit }}</dd></div>
@@ -122,7 +118,7 @@
     </thead>
     <tbody>
       {% for row in cooking_rows %}
-      {% set yf = row.rel.yield_factor if row.rel else (row.pair.yield_f if row.pair else none) %}
+      {% set yf = row.rel.yield_factor if row.rel and row.rel.yield_factor else (row.pair.yield_f if row.pair else none) %}
       {% set cooked = row.pair.cooked if row.pair else {} %}
       <tr>
         <td><span class="badge badge-method-{{ row.method }}">{{ t.methods.get(row.method, row.method) }}</span></td>
@@ -133,7 +129,7 @@
         </td>
         <td class="num">{% if yf %}{{ yf | num("%.3f", lang) }}{{ flag('cooking', 'yield', (yf * 100) | num("%.1f", lang), '%') }}{% else %}—{% endif %}</td>
         <td>{% if row.pair %}{% if row.pair.is_theoretical %}<span class="text-warn">{{ t.theoretical }}</span>{% else %}<span class="text-ok">{{ t.known }}</span>{% endif %}{% else %}—{% endif %}</td>
-        <td>{% if row.rel %}{{ confidence_cell(row.rel.confidence) }}{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if row.rel and row.rel.yield_factor %}{{ confidence_cell(row.rel.confidence) }}{% else %}<span class="muted">—</span>{% endif %}</td>
         <td class="vote-cell">{% if row.rel %}{{ rel_vote_widget.relationship_vote_widget(ingredient.id, row.rel.cooking_method, relationship_votes.get(ingredient.id ~ ':' ~ row.rel.cooking_method, {"upvotes": 0, "downvotes": 0})) }}{% endif %}</td>
         <td class="num">{% if cooked.energy_kcal is not none and cooked.energy_kcal is defined %}{{ cooked.energy_kcal | num("%.1f", lang) }}{% else %}—{% endif %}</td>
         {% for field in ("protein_g", "fat_g", "carbohydrates_g", "water_g") %}
@@ -185,7 +181,7 @@
 </div>
 {% endif %}
 
-{% set total_refs = (ciqual_rows|length) + (mccance_rows|length) + (usda_foundation_rows|length) + (usda_sr_rows|length) + (usda_rows|length) + (usda_cooking_yield_rows|length) %}
+{% set total_refs = (ciqual_rows|length) + (mccance_rows|length) + (usda_foundation_rows|length) + (usda_sr_rows|length) + (bls_rows|length) + (efsa_fcdb_rows|length) + (usda_rows|length) + (usda_cooking_yield_rows|length) %}
 {% if total_refs > 0 %}
 {# Nutrient rows shown for each source, grouped by section; a field without a format uses "%.2f". #}
 {% set lipids = ["saturated_fat_g", "monounsaturated_fat_g", "polyunsaturated_fat_g", "cholesterol_mg"] %}
@@ -197,14 +193,20 @@
   "mccance": [(t.raw_ref_macronutrients, ["energy_kcal", "energy_kj", "water_g", "protein_g", "fat_g", "carbohydrate_g", "fibre_g"]), (t.raw_ref_lipid_profile, ["saturated_fat_g", "cholesterol_mg"]), (t.raw_ref_minerals, minerals), (t.raw_ref_vitamins, ["vitamin_a_ug", "vitamin_c_mg", "vitamin_d_ug"])],
   "usda_foundation": usda_sections,
   "usda_sr": usda_sections,
+  "bls": [(t.raw_ref_macronutrients, ["energy_kcal", "energy_kj", "water_g", "protein_g", "fat_g", "carbohydrate_g", "sugars_g", "fibre_g"]), (t.raw_ref_lipid_profile, lipids), (t.raw_ref_minerals, minerals), (t.raw_ref_vitamins, vitamins)],
   "usda": [("", ["energy_kcal", "protein_g", "fat_g", "carbohydrates_g", "fiber_g", "sodium_mg"])],
 } %}
+{# The national tables of the EFSA snapshot share one table, so one layout. #}
+{% set efsa_fcdb_sections = [(t.raw_ref_macronutrients, ["energy_kcal", "water_g", "protein_g", "fat_g", "carbohydrate_g", "sugars_g", "fibre_g"]), (t.raw_ref_lipid_profile, lipids), (t.raw_ref_minerals, minerals), (t.raw_ref_vitamins, vitamins)] %}
+{% for row in efsa_fcdb_rows %}{% set _ = sections.update({row.dataset: efsa_fcdb_sections}) %}{% endfor %}
 
 {% set entries = [] %}
 {% for row in ciqual_rows %}{% set _ = entries.append({"panel_id": "ciqual-" ~ loop.index0, "source": "ciqual", "row": row, "label": row.alim_nom_fr, "code": row.alim_code, "sub": t.raw_ref_code ~ " " ~ row.alim_code, "extra": "", "per100": t.raw_ref_per_100g_edible, "method": ref_methods["ciqual"].get(row.alim_code|string, "raw")}) %}{% endfor %}
 {% for row in mccance_rows %}{% set _ = entries.append({"panel_id": "mccance-" ~ loop.index0, "source": "mccance", "row": row, "label": row.food_name, "code": row.food_code, "sub": row.food_code, "extra": row.food_group or "", "per100": t.raw_ref_per_100g_edible, "method": ref_methods["mccance"].get(row.food_code|string, "raw")}) %}{% endfor %}
 {% for row in usda_foundation_rows %}{% set _ = entries.append({"panel_id": "usdaf-" ~ loop.index0, "source": "usda_foundation", "row": row, "label": row.description, "code": row.fdc_id, "sub": "FDC " ~ row.fdc_id, "extra": row.food_category or "", "per100": t.raw_ref_per_100g, "method": ref_methods["usda_foundation"].get(row.fdc_id|string, "raw")}) %}{% endfor %}
 {% for row in usda_sr_rows %}{% set _ = entries.append({"panel_id": "usdasr-" ~ loop.index0, "source": "usda_sr", "row": row, "label": row.description, "code": row.fdc_id, "sub": "FDC " ~ row.fdc_id, "extra": row.food_category or "", "per100": t.raw_ref_per_100g, "method": ref_methods["usda_sr"].get(row.fdc_id|string, "raw")}) %}{% endfor %}
+{% for row in bls_rows %}{% set _ = entries.append({"panel_id": "bls-" ~ loop.index0, "source": "bls", "row": row, "label": row.name_en or row.name_de, "code": row.bls_code, "sub": row.bls_code ~ " · " ~ row.name_de, "extra": "", "per100": t.raw_ref_per_100g_edible, "method": ref_methods["bls"].get(row.bls_code|string, "raw")}) %}{% endfor %}
+{% for row in efsa_fcdb_rows %}{% set _ = entries.append({"panel_id": row.dataset ~ "-" ~ loop.index0, "source": row.dataset, "row": row, "label": row.name_en or row.name_original, "code": row.food_code, "sub": t.raw_ref_code ~ " " ~ row.food_code ~ (" · " ~ row.name_original if row.name_original and row.name_original != row.name_en else ""), "extra": row.foodex2_label or "", "per100": t.raw_ref_per_100g_edible, "method": ref_methods[row.dataset].get(row.food_code|string, "raw")}) %}{% endfor %}
 {% for row in usda_rows %}{% set _ = entries.append({"panel_id": "usdafnd-" ~ loop.index0, "source": "usda", "row": row, "label": row.description, "code": row.fdc_id, "sub": "FDC " ~ row.fdc_id, "extra": row.wweia_category or "", "per100": t.raw_ref_per_100g_survey, "method": ref_methods["usda"].get(row.fdc_id|string, "raw")}) %}{% endfor %}
 
 {% macro ref_item(panel_id, title, sub, source="", method="") %}
@@ -300,7 +302,7 @@
       <tr>
         <td class="cell-primary"><span class="source-cell"><span class="badge badge-source-{{ m.source }}">{{ source_labels.get(m.source, m.source | upper) }}</span><span class="id-chip">{{ m.source_id }}</span></span></td>
         <td data-label="{{ t.col_label }}" class="mapping-label cell-wide">{{ m.label or "—" }}</td>
-        <td data-label="{{ t.col_state }}"><span class="badge badge-method-{{ method }}">{{ t.methods.get(method, m.cooking_method) }}</span></td>
+        <td data-label="{{ t.col_state }}"><span class="badge badge-method-{{ method }}">{{ t.methods.get(method, m.cooking_method) }}</span>{% if m.ignored %} <span class="badge" title="{{ m.ignored }}">{{ t.mapping_ignored }}</span>{% endif %}</td>
         <td data-label="{{ t.confidence }}">{{ confidence_cell(m.confidence) }}</td>
         <td class="vote-cell cell-inline">{{ vote_widget.mapping_vote_widget(ingredient.id, m.source, m.source_id, method, m.votes) }}{{ flag('other', 'free', (m.source | upper) ~ ' · ' ~ m.source_id, tip=t.feedback_flag_mapping_tip) }}</td>
       </tr>
@@ -320,6 +322,14 @@
       <button type="button" class="icon-btn" onclick="closeFeedback()" aria-label="{{ t.dialog_close }}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
     </div>
 
+    {% if not is_signed_in %}
+    <p>{{ t.feedback_needs_account }}</p>
+    <p class="field-help">{{ t.feedback_no_account }} <a class="link" href="https://pocketnutrition.org/#apps">{{ t.feedback_get_app }}</a></p>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-ghost btn-sm" onclick="closeFeedback()">{{ t.feedback_cancel }}</button>
+      <a class="btn btn-primary btn-sm" id="feedback-signin" href="{{ signin_path }}">{{ t.signin }}</a>
+    </div>
+    {% else %}
     <div class="dialog-step" id="feedback-step-category">
       <p class="dialog-step-label">{{ t.feedback_pick_category }}</p>
       <div class="pill-row">
@@ -374,7 +384,8 @@
 
       <div class="form-group">
         <label class="field-label" for="fb-comment">{{ t.feedback_comment_label }}</label>
-        <textarea class="input" name="comment" id="fb-comment" rows="3" placeholder="{{ t.feedback_comment_placeholder }}"></textarea>
+        <textarea class="input" name="comment" id="fb-comment" rows="3" placeholder="{{ t.feedback_comment_placeholder }}" aria-describedby="fb-notice"></textarea>
+        <p class="field-help" id="fb-notice">{{ t.feedback_notice }}</p>
       </div>
 
       <div class="dialog-actions">
@@ -383,6 +394,7 @@
       </div>
     </form>
     <div id="feedback-response" role="status"></div>
+    {% endif %}
   </div>
 </div>
 
@@ -403,6 +415,8 @@
   function openFeedback(category, code, hintValue, hintUnit) {
     feedbackOpener = document.activeElement;
     show(modal, true);
+    const signin = document.getElementById('feedback-signin');
+    if (signin) { signin.focus(); return; }
     document.getElementById('feedback-response').innerHTML = '';
     show(document.getElementById('feedback-step-category'), true);
     document.querySelectorAll('.fb-errors').forEach((el) => show(el, false));
@@ -474,10 +488,25 @@
   const firstRef = document.querySelector('.ref-btn');
   if (firstRef) selectRef(firstRef.id.slice(4));
 
-  document.querySelectorAll('.mapping-votes[data-mapping-key]').forEach((el) => {
-    if (localStorage.getItem('voted-mapping-' + el.dataset.mappingKey)) {
-      el.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-    }
+  // Only this browser remembers which way the person voted: the API never says who voted. The last vote
+  // stays pressed while they are signed in, and is forgotten once they are not.
+  const VOTE_PREFIX = 'vote-';
+  const isSignedIn = {{ is_signed_in | tojson }};
+  if (!isSignedIn) {
+    Object.keys(localStorage).filter((k) => k.startsWith(VOTE_PREFIX) || k.startsWith('voted-mapping-'))
+      .forEach((k) => localStorage.removeItem(k));
+  }
+  function showVote(el) {
+    const vote = localStorage.getItem(VOTE_PREFIX + el.dataset.voteKey);
+    if (vote) el.querySelectorAll('[data-vote]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.vote === vote)));
+  }
+  document.querySelectorAll('[data-vote-key]').forEach(showVote);
+  document.body.addEventListener('htmx:afterSettle', () => {
+    document.querySelectorAll('[data-voted]').forEach((el) => {
+      localStorage.setItem(VOTE_PREFIX + el.dataset.voteKey, el.dataset.voted);
+      // The same link can be shown twice on the page.
+      document.querySelectorAll('[data-vote-key="' + CSS.escape(el.dataset.voteKey) + '"]').forEach(showVote);
+    });
   });
 
   // Toggletips (the "?" buttons). Fixed positioning keeps a bubble from being clipped by a table's

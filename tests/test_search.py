@@ -3,11 +3,14 @@ from __future__ import annotations
 from app.search import normalize, search_ingredients
 
 
-def _ing(id: str, name_en: str, **extra) -> dict:
-    return {"id": id, "name_en": name_en, "food_group": "other", "states": {"raw": {}}, **extra}
+def _ing(id: str, name_en: str, aliases_en: list[str] | None = None, **names: str) -> dict:
+    """A food named in English, plus one name per language given as a keyword (fr="…")."""
+    english = {"name": name_en, "aliases": aliases_en or []}
+    others = {lang: {"name": name} for lang, name in names.items()}
+    return {"id": id, "names": {"en": english, **others}, "food_group": "other", "states": {"raw": {}}}
 
 
-_SPINACH = _ing("spinach", "spinach", name_fr="épinard")
+_SPINACH = _ing("spinach", "spinach", fr="épinard")
 _CHICKEN = _ing("chicken_breast", "chicken breast")
 _MILK = _ing("milk", "milk")
 _MILKSHAKE = _ing("milkshake", "milkshake")
@@ -51,3 +54,13 @@ def test_relevance_ranking_exact_prefix_substring_alias():
 
 def test_search_matches_id():
     assert search_ingredients([_CHICKEN, _MILK], "chicken_bre") == [_CHICKEN]
+
+
+def test_a_food_is_found_by_its_name_in_any_language():
+    apple = _ing("apple", "apple", fr="pomme", de="Apfel")
+    assert search_ingredients([apple, _BUTTER], "apfel") == [apple]
+
+
+def test_a_plural_finds_its_food():
+    leaf = {**_ing("leaf", "leaf"), "names": {"en": {"name": "leaf", "plural": "leaves"}}}
+    assert search_ingredients([leaf, _BUTTER], "leaves") == [leaf]

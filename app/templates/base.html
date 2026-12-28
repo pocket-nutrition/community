@@ -10,6 +10,8 @@
   <link rel="icon" href="{{ static_url('favicon.ico') }}" sizes="32x32">
   <link rel="icon" href="{{ static_url('favicon.svg') }}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{{ static_url('apple-touch-icon.png') }}">
+  {# htmx drops error answers by default; these ones carry the sentence to show (refused, over the quota, down). #}
+  <meta name="htmx-config" content='{"responseHandling":[{"code":"204","swap":false},{"code":"[23]..","swap":true},{"code":"40[013]|429|502","swap":true,"error":true},{"code":"[45]..","swap":false,"error":true}]}'>
   <script src="{{ static_url('htmx.min.js') }}"></script>
   {# Components and tokens: pocket-nutrition-design; group bar, site bar and footer:
      pocket-nutrition-website. Both are copies, refreshed by scripts/sync_design.py. #}
@@ -44,6 +46,12 @@
         <a class="site-nav-link" href="/ui/ingredients" {% if request.url.path.startswith('/ui/ingredients') %}aria-current="page"{% endif %}>{{ t.nav_ingredients }}</a>
         <a class="site-nav-link" href="/ui/about" {% if request.url.path.startswith('/ui/about') %}aria-current="page"{% endif %}>{{ t.nav_about }}</a>
         <a class="site-nav-link" href="{{ contribute_guide_url }}">{{ t.nav_contribute }}</a>
+        {% if is_moderator %}<a class="site-nav-link" href="/ui/reports" {% if request.url.path == '/ui/reports' %}aria-current="page"{% endif %}>{{ t.nav_reports }}</a>{% endif %}
+        {% if is_signed_in %}
+        <form class="signout" action="/ui/signout" method="post"><button type="submit" class="site-nav-link">{{ t.signout }}</button></form>
+        {% else %}
+        <a class="site-nav-link" href="{{ signin_path }}">{{ t.signin }}</a>
+        {% endif %}
         <span class="site-nav-divider" aria-hidden="true"></span>
         {% set current_url = request.url.path ~ ('?' ~ request.url.query if request.url.query else '') %}
         <span class="lang-switch">
@@ -83,7 +91,7 @@
         <div>
           <a class="pn-wordmark" href="https://pocketnutrition.org/" aria-label="Pocket Nutrition"><img class="pn-wordmark-symbol" src="{{ static_url('symbol-micro-on-dark.svg') }}" alt="" width="33" height="30">pocket<span class="pn-wordmark-mark">·</span>nutrition</a>
           <p class="site-footer-tagline">Open, verifiable nutrition intelligence. Built by a community, owned by everyone.</p>
-          <p class="site-footer-sources">Reference data: <a href="https://ciqual.anses.fr">Ciqual (ANSES)</a>, <a href="https://world.openfoodfacts.org">Open Food Facts</a> and <a href="https://fdc.nal.usda.gov">USDA FoodData Central</a>.</p>
+          <p class="site-footer-sources">Reference data: <a href="https://ciqual.anses.fr">Ciqual (ANSES)</a>, <a href="https://world.openfoodfacts.org">Open Food Facts</a>, <a href="https://fdc.nal.usda.gov">USDA FoodData Central</a>, <a href="https://www.blsdb.de">BLS (Max Rubner-Institut, CC BY 4.0)</a>, <a href="https://www.foodstandards.gov.au">FSANZ</a> and, through the <a href="https://www.efsa.europa.eu/en/microstrategy/food-composition-data-2026">EFSA EU Food Composition Database</a>, NEVO (RIVM), Matvaretabellen (Norwegian Food Safety Authority), the Swedish Food Agency food database, Frida (DTU), Fineli (THL), ÍSGEM (Matís) and the CREA tables.</p>
         </div>
         <div>
           <p class="site-footer-heading">Website</p>

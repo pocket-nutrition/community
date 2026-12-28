@@ -28,6 +28,10 @@ main code { font-family: var(--font-mono); font-size: 0.85em; color: var(--leaf-
   .site-nav .site-nav-links.is-open .lang-switch { min-height: 2.75rem; font-size: 0.95rem; }
 }
 
+/* Signing out changes something, so it is a button; it looks like the links around it. */
+.site-nav .signout { display: contents; }
+.site-nav .signout button { border: 0; background: none; font: inherit; font-size: 0.88rem; font-weight: 500; cursor: pointer; text-align: left; }
+
 /* ---------- Ingredient list ---------- */
 .list-filters { margin-bottom: 1.25rem; }
 .list-name { font-size: 0.95rem; }
@@ -74,6 +78,18 @@ main code { font-family: var(--font-mono); font-size: 0.85em; color: var(--leaf-
 .vote-cell { white-space: nowrap; }
 .vote-cell .icon-btn { margin-left: 0.15rem; }
 .vote-error { display: block; margin-top: 0.2rem; font-size: 0.74rem; color: var(--on-bad); white-space: normal; }
+
+/* Reporting without an account: a sentence, a hint, then the buttons. */
+.dialog-backdrop p + .field-help { margin-top: 0.5rem; }
+.dialog-backdrop p + .dialog-actions { margin-top: 1.25rem; }
+
+.segmented > button[aria-pressed="true"] { background: var(--ok-soft); color: var(--on-ok); }
+
+/* ---------- Reports (moderators) ---------- */
+.report-content { max-width: 32rem; }
+.report-content p + p { margin-top: 0.25rem; }
+.report-comment { white-space: pre-line; overflow-wrap: anywhere; }
+main .report-code { font-size: 0.72rem; overflow-wrap: anywhere; }
 
 /* ---------- Stats ---------- */
 .stats-loaded { font-size: 0.85rem; color: var(--ink-soft); }

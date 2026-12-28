@@ -101,7 +101,7 @@ def test_stats_page_in_english_is_unchanged(client):
     assert "No data — run ingest pipeline first." in html
 
 
-_EGG = {"id": "egg", "name_en": "Egg", "name_fr": "Œuf", "food_group": "egg", "states": {"raw": {}}}
+_EGG = {"id": "egg", "names": {"en": {"name": "Egg"}, "fr": {"name": "Œuf"}}, "food_group": "egg", "states": {"raw": {}}}
 _CIQUAL_ROW = {
     **{field: None for field in TRANSLATIONS["en"]["raw_nutrients"]},
     "alim_code": 22000, "alim_nom_fr": "Œuf, cru", "energy_kcal": 140.0, "proteins_g": 12.5,

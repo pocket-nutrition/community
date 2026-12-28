@@ -2,8 +2,8 @@
   "pocket-nutrition.css": {
     "repository": "pocket-nutrition-design",
     "path": "foundations/pocket-nutrition.css",
-    "commit": "62a8f0ade05c66edf1bd48be58ee5a82cc13d686",
-    "sha256": "0c2a9dc697d831adaf600de92ecae3f30c1bf53f7c659bf4c5185cec2bb2e507"
+    "commit": "dd8bf743a9a3585f2f4df83df5d08f782ea2a694",
+    "sha256": "1a481a7a0edf04107979bb134b1bb057e6e6ac922a07f9f858be84c129d8c253"
   },
   "site-nav.css": {
     "repository": "pocket-nutrition-website",

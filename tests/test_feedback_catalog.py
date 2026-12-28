@@ -10,10 +10,10 @@ import pytest
 from app import feedback_catalog, redis_store
 from app.static_assets import static_url
 
-_DECK = Path(__file__).resolve().parents[2] / "pocket-nutrition-contracts" / "strings" / "fr.json"
+_DECK = Path(__file__).resolve().parents[2] / "pocket-nutrition-contracts" / "strings"
 
 _APPLE = {
-    "id": "apple", "name_en": "apple", "name_fr": "pomme", "food_group": "fruit",
+    "id": "apple", "names": {"en": {"name": "apple"}, "fr": {"name": "pomme"}}, "food_group": "fruit",
     "serving_mode": "measure",
     "states": {"raw": {"portion_g": 167, "density_g_ml": 1.05}},
 }
@@ -36,33 +36,40 @@ def test_english_catalog_keeps_the_codes():
     assert feedback_catalog.categories_for("fr") is feedback_catalog.CATEGORIES
 
 
-@pytest.mark.skipif(not _DECK.exists(), reason="no sibling pocket-nutrition-contracts checkout")
-def test_catalog_matches_the_contracts_deck():
-    deck = json.loads(_DECK.read_text())["feedback"]["catalog"]
-    lists = deck["optionLists"]
-
-    def deck_options(name):
-        return [(o["code"], o["fr"], o["en"]) for o in lists[name]["options"]] if name else []
-
-    expected = [
-        (c["code"], c["fr"], c["en"], [
-            (e["code"], e["fr"], e["en"], e.get("placeholder"), e.get("placeholderEn"), deck_options(e.get("options")))
-            for e in c["errors"]
-        ])
-        for c in deck["categories"]
-    ]
-    actual = [
-        (c.code, c.label, c.label_en, [
-            (e.code, e.label, e.label_en, e.placeholder, e.placeholder_en,
-             [(o.code, o.label, o.label_en) for o in e.options])
-            for e in c.errors
-        ])
-        for c in feedback_catalog.CATEGORIES
-    ]
-    assert actual == expected
+def _deck_key(*parts: str) -> str:
+    """The deck's key for these codes: `serving_unit`, `small_handful` -> `servingUnit.smallHandful`."""
+    return ".".join(re.sub(r"_(\w)", lambda m: m[1].upper(), part) for part in parts)
 
 
-def test_english_page_shows_the_english_catalog(client, fake_redis):
+def _plain_typography(text: str) -> str:
+    """The deck sets ’ and no-break spaces, which this catalog leaves out."""
+    return text.replace("\u2019", "'").replace("\u00a0", " ")
+
+
+@pytest.mark.skipif(not (_DECK / "en.json").exists(), reason="no sibling pocket-nutrition-contracts checkout")
+@pytest.mark.parametrize("lang, label, placeholder", [
+    ("fr", "label", "placeholder"),
+    ("en", "label_en", "placeholder_en"),
+])
+def test_catalog_matches_the_contracts_deck(lang, label, placeholder):
+    deck = {
+        key.removeprefix("feedback."): _plain_typography(text)
+        for key, text in json.loads((_DECK / f"{lang}.json").read_text(encoding="utf-8")).items()
+        if re.match(r"feedback\.(category|error|placeholder|option)\.", key)
+    }
+    catalog = {}
+    for category in feedback_catalog.CATEGORIES:
+        catalog[_deck_key("category", category.code)] = getattr(category, label)
+        for error in category.errors:
+            catalog[_deck_key("error", error.code)] = getattr(error, label)
+            if error.placeholder:
+                catalog[_deck_key("placeholder", error.code)] = getattr(error, placeholder)
+            for option in error.options:
+                catalog[_deck_key("option", error.code, option.code)] = getattr(option, label)
+    assert {key: _plain_typography(text) for key, text in catalog.items()} == deck
+
+
+def test_english_page_shows_the_english_catalog(client, signed_in, fake_redis):
     redis_store.set_ingredient("apple", _APPLE)
     html = client.get("/ui/ingredients/apple").text
     assert ">Nutrition values</button>" in html
@@ -74,7 +81,7 @@ def test_english_page_shows_the_english_catalog(client, fake_redis):
     assert "cuillère à café" not in html
 
 
-def test_french_page_keeps_the_french_catalog(client, fake_redis):
+def test_french_page_keeps_the_french_catalog(client, signed_in, fake_redis):
     redis_store.set_ingredient("apple", _APPLE)
     client.cookies.set("lang", "fr")
     html = client.get("/ui/ingredients/apple").text

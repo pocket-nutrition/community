@@ -97,6 +97,38 @@ def get_usda_foundation_rows(fdc_ids: list[str]) -> list[dict[str, Any]]:
         return [dict(row._mapping) for row in result]
 
 
+def get_bls_rows(bls_codes: list[str]) -> list[dict[str, Any]]:
+    if not bls_codes:
+        return []
+    with get_session() as session:
+        if session is None:
+            return []
+        result = session.execute(
+            text("SELECT * FROM bls_foods WHERE bls_code = ANY(:codes) ORDER BY bls_code"),
+            {"codes": bls_codes},
+        )
+        return [dict(row._mapping) for row in result]
+
+
+def get_efsa_fcdb_rows(codes_by_dataset: dict[str, list[str]]) -> list[dict[str, Any]]:
+    """Foods of the national tables in the EFSA snapshot, for the given codes of each dataset."""
+    wanted = {dataset: codes for dataset, codes in codes_by_dataset.items() if codes}
+    if not wanted:
+        return []
+    with get_session() as session:
+        if session is None:
+            return []
+        rows: list[dict[str, Any]] = []
+        for dataset, codes in wanted.items():
+            result = session.execute(
+                text("SELECT * FROM efsa_fcdb_foods WHERE dataset = :dataset "
+                     "AND food_code = ANY(:codes) ORDER BY food_code"),
+                {"dataset": dataset, "codes": codes},
+            )
+            rows.extend(dict(row._mapping) for row in result)
+        return rows
+
+
 def get_usda_sr_rows(fdc_ids: list[str]) -> list[dict[str, Any]]:
     if not fdc_ids:
         return []
@@ -123,7 +155,7 @@ def get_ingredient_training_pairs(slug: str) -> list[dict[str, Any]]:
             rows = session.execute(
                 text(
                     "SELECT cooking_method, source, is_theoretical, yield_f, cooked_profile"
-                    " FROM v2_training_pairs"
+                    " FROM training_pairs"
                     " WHERE food_name = :slug"
                     " ORDER BY cooking_method"
                 ),
@@ -145,7 +177,7 @@ def get_ingredient_training_pairs(slug: str) -> list[dict[str, Any]]:
 
 
 def get_training_pairs_stats() -> dict[str, int] | None:
-    """Return {total, known, theoretical} counts from v2_training_pairs, or None if unavailable."""
+    """Return {total, known, theoretical} counts from training_pairs, or None if unavailable."""
     with get_session() as session:
         if session is None:
             return None
@@ -155,7 +187,7 @@ def get_training_pairs_stats() -> dict[str, int] | None:
                 "  COUNT(*) AS total,"
                 "  COUNT(*) FILTER (WHERE NOT is_theoretical) AS known,"
                 "  COUNT(*) FILTER (WHERE is_theoretical) AS theoretical"
-                " FROM v2_training_pairs"
+                " FROM training_pairs"
             )).mappings().first()
             return {"total": row["total"], "known": row["known"], "theoretical": row["theoretical"]} if row else None
         except Exception:

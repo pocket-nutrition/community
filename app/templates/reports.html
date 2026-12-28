@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}{{ t.reports_title }} — Food Dataset · Pocket Nutrition{% endblock %}
+{% block content %}
+<header class="page-head">
+  <p class="kicker">Food Dataset</p>
+  <h1 class="page-title">{{ t.reports_title }}</h1>
+  <p class="lead">{{ t.reports_intro }}</p>
+</header>
+{% if reports %}
+<section class="card card-flush">
+  <table class="table table-stack">
+    <thead><tr><th>{{ t.reports_date }}</th><th>{{ t.col_ingredient }}</th><th>{{ t.reports_content }}</th><th>{{ t.reports_from }}</th><th>{{ t.reports_code }}</th></tr></thead>
+    <tbody>
+      {% for r in reports %}
+      <tr>
+        <td class="nowrap" data-label="{{ t.reports_date }}">{{ r.createdAt[:10] }} {{ r.createdAt[11:16] }}</td>
+        <td data-label="{{ t.col_ingredient }}">{% if r.has_page %}<a class="link" href="/ui/ingredients/{{ r.ingredientId }}">{{ r.food }}</a>{% else %}{{ r.food }}{% endif %}</td>
+        <td class="cell-wide report-content" data-label="{{ t.reports_content }}">
+          {% for c in r.corrections %}<p>{{ c.label }}{% if c.value %}: <strong>{{ c.value }}{% if c.unit %} {{ c.unit }}{% endif %}</strong>{% endif %}</p>{% endfor %}
+          {% if r.comment %}<p class="report-comment">{{ r.comment }}</p>{% endif %}
+        </td>
+        <td data-label="{{ t.reports_from }}">{{ r.sourceSurface or "—" }}</td>
+        <td data-label="{{ t.reports_code }}">{% if r.contributorCode %}<code class="report-code">{{ r.contributorCode }}</code>{% else %}<span class="muted">{{ t.reports_no_code }}</span>{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if total_pages > 1 %}
+  <div class="card-foot">
+    <nav class="pagination" aria-label="{{ t.pagination_label }}">
+      <p class="pagination-info">{{ t.page_label | format(page) }} / {{ total_pages }}</p>
+      <ul class="pagination-pages">
+        {% if page > 1 %}<li><a class="page-link" rel="prev" href="/ui/reports?page={{ page - 1 }}">{{ t.prev }}</a></li>{% endif %}
+        {% if page < total_pages %}<li><a class="page-link" rel="next" href="/ui/reports?page={{ page + 1 }}">{{ t.next }}</a></li>{% endif %}
+      </ul>
+    </nav>
+  </div>
+  {% endif %}
+</section>
+{% else %}
+<div class="empty-state"><p class="empty-state-title">{{ t.reports_empty }}</p></div>
+{% endif %}
+{% endblock %}

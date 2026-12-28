@@ -275,14 +275,14 @@ def get_loaded_at() -> str | None:
 
 def get_dashboard_stats() -> dict[str, Any]:
     r = _r()
-    sources = ["ciqual", "mccance", "usda", "usda_foundation", "usda_sr"]
+    sources = list(SOURCES)
 
     all_slugs = list_ingredient_keys()
     all_ingredients = mget_ingredients(all_slugs) if all_slugs else []
     ingredient_stats: dict[str, int] = {
         "total": len(all_ingredients),
-        "with_name_fr": sum(1 for i in all_ingredients if i.get("name_fr")),
-        "with_name_en": sum(1 for i in all_ingredients if i.get("name_en")),
+        "with_name_fr": sum(1 for i in all_ingredients if "fr" in i["names"]),
+        "with_name_en": sum(1 for i in all_ingredients if "en" in i["names"]),
     }
 
     unlinked_members: set[str] = r.smembers("knowledge:index:mapping:unlinked")

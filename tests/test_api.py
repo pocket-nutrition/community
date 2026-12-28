@@ -3,8 +3,9 @@ from __future__ import annotations
 from unittest.mock import patch
 
 from app import redis_store
+from app.contributor import ApiAnswer
 
-_CHICKEN = {"id": "chicken_breast", "name_en": "Chicken breast", "food_group": "meat", "states": {"raw": {}}}
+_CHICKEN = {"id": "chicken_breast", "names": {"en": {"name": "Chicken breast"}}, "food_group": "meat", "states": {"raw": {}}}
 
 
 def test_health(client):
@@ -61,7 +62,7 @@ def test_relationships_ui_page_removed(client):
 
 def test_ui_search_accent_insensitive_with_ranking(client, fake_redis):
     redis_store.set_ingredient("spinach", {
-        "id": "spinach", "name_en": "spinach", "name_fr": "épinard",
+        "id": "spinach", "names": {"en": {"name": "spinach"}, "fr": {"name": "épinard"}},
         "food_group": "vegetable", "states": {"raw": {}},
     })
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
@@ -73,7 +74,7 @@ def test_ui_search_accent_insensitive_with_ranking(client, fake_redis):
 
 def test_ui_search_combines_query_and_group(client, fake_redis):
     redis_store.set_ingredient("spinach", {
-        "id": "spinach", "name_en": "spinach", "name_fr": "épinard",
+        "id": "spinach", "names": {"en": {"name": "spinach"}, "fr": {"name": "épinard"}},
         "food_group": "vegetable", "states": {"raw": {}},
     })
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
@@ -103,7 +104,7 @@ def test_list_ingredients(client, fake_redis):
 
 def test_list_ingredients_food_group_filter(client, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
-    redis_store.set_ingredient("broccoli", {"id": "broccoli", "name_en": "Broccoli", "food_group": "vegetable", "states": {"raw": {}}})
+    redis_store.set_ingredient("broccoli", {"id": "broccoli", "names": {"en": {"name": "Broccoli"}}, "food_group": "vegetable", "states": {"raw": {}}})
     data = client.get("/api/ingredients?food_group=meat").json()
     assert [i["id"] for i in data] == ["chicken_breast"]
 
@@ -130,9 +131,9 @@ def test_ingredient_detail_page_has_report_issue_entry_point(client, fake_redis)
     assert 'id="feedback-modal"' in html
 
 
-def test_submit_feedback_forwards_structured_correction(client, fake_redis):
+def test_submit_feedback_forwards_structured_correction(client, signed_in, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
-    with patch("app.routes.ui._post_feedback", return_value=True) as mock_post:
+    with patch("app.routes.ui._post_feedback", return_value=ApiAnswer()) as mock_post:
         r = client.post(
             "/ui/ingredients/chicken_breast/feedback",
             data={"category": "measures", "code": "reference_weight", "value": "160", "unit": "g", "comment": ""},
@@ -141,12 +142,13 @@ def test_submit_feedback_forwards_structured_correction(client, fake_redis):
     assert "received" in r.text.lower() or "reçu" in r.text.lower()
     payload = mock_post.call_args[0][0]
     assert payload["sourceSurface"] == "community"
+    assert payload["ingredientId"] == "chicken_breast"
     assert payload["corrections"] == [{"category": "measures", "code": "reference_weight", "value": "160", "unit": "g"}]
 
 
-def test_submit_feedback_free_comment_has_no_structured_correction(client, fake_redis):
+def test_submit_feedback_free_comment_has_no_structured_correction(client, signed_in, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
-    with patch("app.routes.ui._post_feedback", return_value=True) as mock_post:
+    with patch("app.routes.ui._post_feedback", return_value=ApiAnswer()) as mock_post:
         r = client.post(
             "/ui/ingredients/chicken_breast/feedback",
             data={"category": "other", "code": "free", "comment": "this looks wrong"},
@@ -175,9 +177,9 @@ def test_submit_feedback_rejects_blank_free_comment(client, fake_redis):
     assert r.status_code == 400
 
 
-def test_submit_feedback_reports_upstream_failure(client, fake_redis):
+def test_submit_feedback_reports_upstream_failure(client, signed_in, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
-    with patch("app.routes.ui._post_feedback", return_value=False):
+    with patch("app.routes.ui._post_feedback", return_value=ApiAnswer(error="unreachable")):
         r = client.post(
             "/ui/ingredients/chicken_breast/feedback",
             data={"category": "measures", "code": "reference_weight", "value": "160", "unit": "g"},
@@ -209,10 +211,10 @@ def test_ingredient_detail_shows_mapping_vote_widget_with_fetched_tallies(client
     assert '<span class="vote-count">1</span></button>\n  </span>' in html
 
 
-def test_vote_mapping_forwards_and_returns_updated_tally(client, fake_redis):
+def test_vote_mapping_forwards_and_returns_updated_tally(client, signed_in, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
     with patch(
-        "app.routes.ui._post_mapping_vote", return_value={"upvotes": 5, "downvotes": 1},
+        "app.routes.ui._post_mapping_vote", return_value=ApiAnswer(body={"upvotes": 5, "downvotes": 1}),
     ) as mock_post:
         r = client.post(
             "/ui/ingredients/chicken_breast/mappings/vote",
@@ -221,7 +223,8 @@ def test_vote_mapping_forwards_and_returns_updated_tally(client, fake_redis):
     assert r.status_code == 200
     assert '<span class="vote-count">5</span></button>\n    <button' in r.text
     assert '<span class="vote-count">1</span></button>\n  </span>' in r.text
-    assert "disabled" in r.text  # locked after a successful vote
+    assert "disabled" not in r.text  # the vote can still be changed
+    assert 'data-voted="up"' in r.text
     payload = mock_post.call_args[0][0]
     assert payload == {
         "source": "ciqual", "sourceId": "19051", "cookingMethod": "raw",
@@ -255,9 +258,9 @@ def test_vote_mapping_unknown_ingredient_404s(client, fake_redis):
     assert r.status_code == 404
 
 
-def test_vote_mapping_reports_upstream_failure_and_leaves_buttons_usable(client, fake_redis):
+def test_vote_mapping_reports_upstream_failure_and_leaves_buttons_usable(client, signed_in, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
-    with patch("app.routes.ui._post_mapping_vote", return_value=None):
+    with patch("app.routes.ui._post_mapping_vote", return_value=ApiAnswer(error="unreachable")):
         r = client.post(
             "/ui/ingredients/chicken_breast/mappings/vote",
             data={"source": "ciqual", "source_id": "19051", "cooking_method": "raw", "direction": "up"},
@@ -295,10 +298,10 @@ def test_ingredient_detail_has_no_vote_widget_for_theoretical_pairs_without_a_re
     assert 'id="relationship-votes-chicken_breast-boiled"' not in html
 
 
-def test_vote_relationship_forwards_and_returns_updated_tally(client, fake_redis):
+def test_vote_relationship_forwards_and_returns_updated_tally(client, signed_in, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
     with patch(
-        "app.routes.ui._post_relationship_vote", return_value={"upvotes": 5, "downvotes": 1},
+        "app.routes.ui._post_relationship_vote", return_value=ApiAnswer(body={"upvotes": 5, "downvotes": 1}),
     ) as mock_post:
         r = client.post(
             "/ui/ingredients/chicken_breast/relationships/vote",
@@ -307,7 +310,8 @@ def test_vote_relationship_forwards_and_returns_updated_tally(client, fake_redis
     assert r.status_code == 200
     assert '<span class="vote-count">5</span></button>\n    <button' in r.text
     assert '<span class="vote-count">1</span></button>\n  </span>' in r.text
-    assert "disabled" in r.text  # locked after a successful vote
+    assert "disabled" not in r.text  # the vote can still be changed
+    assert 'data-voted="up"' in r.text
     payload = mock_post.call_args[0][0]
     assert payload == {
         "ingredientId": "chicken_breast", "cookingMethod": "grilled",
@@ -332,9 +336,9 @@ def test_vote_relationship_unknown_ingredient_404s(client, fake_redis):
     assert r.status_code == 404
 
 
-def test_vote_relationship_reports_upstream_failure_and_leaves_buttons_usable(client, fake_redis):
+def test_vote_relationship_reports_upstream_failure_and_leaves_buttons_usable(client, signed_in, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
-    with patch("app.routes.ui._post_relationship_vote", return_value=None):
+    with patch("app.routes.ui._post_relationship_vote", return_value=ApiAnswer(error="unreachable")):
         r = client.post(
             "/ui/ingredients/chicken_breast/relationships/vote",
             data={"cooking_method": "grilled", "direction": "up"},
@@ -428,10 +432,10 @@ def test_admin_reload_with_token(client, monkeypatch):
 def test_ingredient_detail_shows_read_only_enrichment(client, fake_redis):
     redis_store.set_unit_types({"glass": 200.0})
     redis_store.set_ingredient("whole_milk", {
-        "id": "whole_milk", "name_en": "whole milk", "name_fr": "lait entier",
+        "id": "whole_milk",
+        "names": {"en": {"name": "whole milk", "aliases": ["full-fat milk"]}, "fr": {"name": "lait entier"}},
         "food_group": "dairy",
         "states": {"raw": {"portion_g": 200.0, "density_g_ml": 1.03}},
-        "aliases_en": ["full-fat milk"],
         "serving_unit_types": ["glass"],
         "absorption_factors": {"fat_g": 0.5},
     })
@@ -457,7 +461,7 @@ def test_ingredient_detail_shows_read_only_enrichment(client, fake_redis):
 def test_group_filter_pills_show_counts_and_hide_empty_groups(client, fake_redis):
     redis_store.set_ingredient("chicken_breast", _CHICKEN)
     redis_store.set_ingredient("broccoli", {
-        "id": "broccoli", "name_en": "Broccoli", "food_group": "vegetable", "states": {"raw": {}},
+        "id": "broccoli", "names": {"en": {"name": "Broccoli"}}, "food_group": "vegetable", "states": {"raw": {}},
     })
     html = client.get("/ui/ingredients").text
     assert '<span class="cap">meat</span> <span class="pill-count">1</span>' in html
@@ -467,7 +471,7 @@ def test_group_filter_pills_show_counts_and_hide_empty_groups(client, fake_redis
 
 def test_ingredient_detail_shows_confidence_bars(client, fake_redis):
     redis_store.set_ingredient("rice", {
-        "id": "rice", "name_en": "rice", "food_group": "cereal", "states": {"raw": {}},
+        "id": "rice", "names": {"en": {"name": "rice"}}, "food_group": "cereal", "states": {"raw": {}},
     })
     redis_store.set_relationship("rice", "boiled", {
         "raw_id": "rice", "cooking_method": "boiled", "yield_factor": 2.229, "confidence": 0.9,
@@ -509,7 +513,7 @@ def test_english_is_default_without_hints(client, fake_redis):
 
 def test_french_cookie_shows_french_names_first(client, fake_redis):
     redis_store.set_ingredient("spinach", {
-        "id": "spinach", "name_en": "spinach", "name_fr": "épinard",
+        "id": "spinach", "names": {"en": {"name": "spinach"}, "fr": {"name": "épinard"}},
         "food_group": "vegetable", "states": {"raw": {}},
     })
     client.cookies.set("lang", "fr")
@@ -545,7 +549,7 @@ def test_reference_browser_lists_every_mapping_regardless_of_cooking_method(clie
     from app import db as pg_db
 
     redis_store.set_ingredient("brown_rice", {
-        "id": "brown_rice", "name_en": "brown rice", "food_group": "cereal", "states": {"raw": {}},
+        "id": "brown_rice", "names": {"en": {"name": "brown rice"}}, "food_group": "cereal", "states": {"raw": {}},
     })
     redis_store.set_mapping({
         "source": "ciqual", "source_id": "9102", "label": "Riz complet, cru",
@@ -564,3 +568,47 @@ def test_reference_browser_lists_every_mapping_regardless_of_cooking_method(clie
     html = client.get("/ui/ingredients/brown_rice").text
     assert 'id="btn-ciqual-0"' in html
     assert 'id="btn-ciqual-1"' in html
+
+
+def test_reference_browser_shows_a_food_of_a_national_table_from_the_efsa_snapshot(client, fake_redis, monkeypatch):
+    from app import db as pg_db
+
+    redis_store.set_ingredient("carrot", {
+        "id": "carrot", "names": {"en": {"name": "carrot"}}, "food_group": "vegetable", "states": {"raw": {}},
+    })
+    redis_store.set_mapping({
+        "source": "nevo", "source_id": "71", "label": "Carrot raw av",
+        "canonical_ingredient_id": "carrot", "match_method": "foodex2", "confidence": 0.8,
+    })
+    asked: dict = {}
+
+    def efsa_rows(codes_by_dataset):
+        asked.update(codes_by_dataset)
+        nutrients = dict.fromkeys(
+            ["fat_g", "carbohydrate_g", "sugars_g", "fibre_g", *_CIQUAL_NUTRIENT_FIELDS[-17:]])
+        return [{**nutrients, "dataset": "nevo", "food_code": "71", "name_en": "Carrot raw av",
+                 "name_original": "Wortelen rauw gem", "foodex2_label": "Carrots",
+                 "energy_kcal": 32.0, "water_g": 90.2, "protein_g": 0.8}]
+
+    monkeypatch.setattr(pg_db, "get_efsa_fcdb_rows", efsa_rows)
+
+    html = client.get("/ui/ingredients/carrot").text
+
+    assert asked["nevo"] == ["71"]
+    assert asked["fineli"] == []
+    assert 'id="btn-nevo-0"' in html
+    assert "badge-source-nevo" in html
+    assert "NEVO" in html
+    assert "Wortelen rauw gem" in html
+    assert "32.00" in html or "32" in html
+
+
+def test_efsa_rows_are_not_queried_without_a_code(monkeypatch):
+    from app import db as pg_db
+
+    def no_session():
+        raise AssertionError("no query expected")
+
+    monkeypatch.setattr(pg_db, "get_session", no_session)
+
+    assert pg_db.get_efsa_fcdb_rows({"nevo": [], "fineli": []}) == []

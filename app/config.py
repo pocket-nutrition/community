@@ -15,6 +15,13 @@ class Settings(BaseSettings):
     reload_token: str = ""
     database_url: str | None = None
     api_url: str = "https://api.pocketnutrition.org"
+    # Reports and votes need a Vault account. `vault_url` is the vault's public address: this service calls it,
+    # and names it to the API, which must list its host in PN_TRUSTED_VAULTS. `me_url` is the vault viewer,
+    # where people log in; its DATASET_URL must be the address of this site.
+    vault_url: str = "https://vault.pocketnutrition.org"
+    me_url: str = "https://me.pocketnutrition.org"
+    # How long a sign-in lasts here. The vault's token ends after an hour (VAULT_CONTRIBUTOR_TOKEN_TTL_S).
+    contributor_session_s: int = 3600
 
     class Config:
         env_file = ".env"

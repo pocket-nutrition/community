@@ -10,7 +10,7 @@ from app import redis_store
 from app.static_assets import CACHE_IMMUTABLE, CACHE_NO_STORE, STATIC_DIR, VERSION_LENGTH, cache_control, static_url
 
 _APPLE = {
-    "id": "apple", "name_en": "apple", "name_fr": "pomme", "food_group": "fruit",
+    "id": "apple", "names": {"en": {"name": "apple"}, "fr": {"name": "pomme"}}, "food_group": "fruit",
     "states": {"raw": {"portion_g": 167, "density_g_ml": 1.05}},
 }
 _STATIC_REF = re.compile(r'(?:href|src)="(/static/[^"]*)"')

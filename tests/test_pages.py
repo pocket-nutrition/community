@@ -6,7 +6,7 @@ from unittest.mock import patch
 from app import redis_store
 
 _APPLE = {
-    "id": "apple", "name_en": "apple", "name_fr": "pomme", "food_group": "fruit",
+    "id": "apple", "names": {"en": {"name": "apple"}, "fr": {"name": "pomme"}}, "food_group": "fruit",
     "states": {"raw": {"portion_g": 167, "density_g_ml": 1.05}},
 }
 
@@ -42,7 +42,7 @@ def test_404_page_in_french(client):
 
 def test_pagination_links_keep_the_filters(client, fake_redis):
     for i in range(60):
-        redis_store.set_ingredient(f"food_{i:02d}", {"id": f"food_{i:02d}", "name_en": f"food {i:02d}",
+        redis_store.set_ingredient(f"food_{i:02d}", {"id": f"food_{i:02d}", "names": {"en": {"name": f"food {i:02d}"}},
                                                      "food_group": "fruit", "states": {"raw": {}}})
     html = client.get("/ui/ingredients?group=fruit&sort=name").text
     assert '<nav class="pagination"' in html
@@ -116,3 +116,27 @@ def test_french_strings_use_typographic_apostrophes_and_no_break_spaces():
         assert "'" not in visible, text
         assert not re.search(r" [:;?!]", visible), text
         assert not re.search(r"\d%", visible), text
+
+
+def test_ingredient_page_shows_the_model_yield_when_knowledge_has_none(client, fake_redis):
+    # The relationship only holds retentions, the weight change is the model's.
+    redis_store.set_ingredient("apple", _APPLE)
+    redis_store.set_relationship("apple", "boiled", {
+        "raw_id": "apple", "cooking_method": "boiled", "confidence": 0.85,
+        "nutrient_retention": {"vitamin_c_mg": 0.6},
+    })
+    pairs = [{"cooking_method": "boiled", "source": "studied", "is_theoretical": False, "yield_f": 0.916, "cooked": {}}]
+    with patch("app.db.get_ingredient_training_pairs", return_value=pairs):
+        page = client.get("/ui/ingredients/apple")
+
+    assert page.status_code == 200
+    assert "0.916" in page.text
+    assert "85%" not in page.text  # that confidence is not about the model's yield
+
+
+def test_ingredient_page_without_any_yield(client, fake_redis):
+    redis_store.set_ingredient("apple", _APPLE)
+    redis_store.set_relationship("apple", "boiled", {"raw_id": "apple", "cooking_method": "boiled"})
+    with patch("app.db.get_ingredient_training_pairs", return_value=[]):
+        assert client.get("/ui/ingredients/apple").status_code == 200
+    assert client.get("/api/relationships").json()[0]["yield_factor"] is None

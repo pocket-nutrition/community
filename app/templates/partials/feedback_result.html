@@ -1,5 +1,5 @@
 {% if ok %}
 <div class="notice notice-ok">✓ {{ message }}</div>
 {% else %}
-<div class="notice notice-bad" role="alert">⚠ {{ message }}</div>
+<div class="notice notice-bad" role="alert">⚠ {{ message }}{% if offer_signin %} <a class="link" href="{{ signin_path }}">{{ t.signin }}</a>{% endif %}</div>
 {% endif %}

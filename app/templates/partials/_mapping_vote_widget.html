@@ -1,23 +1,32 @@
-{% macro mapping_vote_widget(ingredient_id, source, source_id, cooking_method, votes, locked=False, error=None, dom_suffix="") %}
+{# One vote per account and link: voting again replaces the vote, so the buttons stay usable. #}
+{% macro mapping_vote_widget(ingredient_id, source, source_id, cooking_method, votes, chosen=None, error=None, offer_signin=False, dom_suffix="") %}
 {%- set base_id = source ~ '-' ~ source_id ~ '-' ~ cooking_method -%}
 {%- set dom_id = base_id ~ ('-' ~ dom_suffix if dom_suffix else '') -%}
-<span id="mapping-votes-{{ dom_id }}" class="mapping-votes" data-mapping-key="{{ base_id }}">
+<span id="mapping-votes-{{ dom_id }}" class="mapping-votes" data-vote-key="mapping-{{ base_id }}"{% if chosen %} data-voted="{{ chosen }}"{% endif %}>
   <span class="segmented">
-    <button type="button"{% if locked %} disabled{% endif %}
-      title="{{ t.mapping_vote_up_tip }}" aria-label="{{ t.mapping_vote_up_tip }}"
+    <button type="button" data-vote="up"{% if chosen %} aria-pressed="{{ 'true' if chosen == 'up' else 'false' }}"{% endif %}
+      {%- set tip = t.mapping_vote_up_tip ~ ('' if is_signed_in else ' (' ~ t.vote_signin_hint ~ ')') %}
+      title="{{ tip }}" aria-label="{{ tip }}"
+      {%- if is_signed_in %}
       hx-post="/ui/ingredients/{{ ingredient_id }}/mappings/vote"
       hx-vals='{"source": "{{ source }}", "source_id": "{{ source_id }}", "cooking_method": "{{ cooking_method }}", "direction": "up", "dom_suffix": "{{ dom_suffix }}"}'
       hx-target="#mapping-votes-{{ dom_id }}" hx-swap="outerHTML"
-      hx-on:click="localStorage.setItem('voted-mapping-{{ base_id }}', '1')"
+      {%- else %}
+      onclick="window.location = {{ signin_path | tojson | forceescape }}"
+      {%- endif %}
     >{% include "partials/_thumb_up.svg" %}<span class="vote-count">{{ votes.upvotes }}</span></button>
-    <button type="button"{% if locked %} disabled{% endif %}
-      title="{{ t.mapping_vote_down_tip }}" aria-label="{{ t.mapping_vote_down_tip }}"
+    <button type="button" data-vote="down"{% if chosen %} aria-pressed="{{ 'true' if chosen == 'down' else 'false' }}"{% endif %}
+      {%- set tip = t.mapping_vote_down_tip ~ ('' if is_signed_in else ' (' ~ t.vote_signin_hint ~ ')') %}
+      title="{{ tip }}" aria-label="{{ tip }}"
+      {%- if is_signed_in %}
       hx-post="/ui/ingredients/{{ ingredient_id }}/mappings/vote"
       hx-vals='{"source": "{{ source }}", "source_id": "{{ source_id }}", "cooking_method": "{{ cooking_method }}", "direction": "down", "dom_suffix": "{{ dom_suffix }}"}'
       hx-target="#mapping-votes-{{ dom_id }}" hx-swap="outerHTML"
-      hx-on:click="localStorage.setItem('voted-mapping-{{ base_id }}', '1')"
+      {%- else %}
+      onclick="window.location = {{ signin_path | tojson | forceescape }}"
+      {%- endif %}
     >{% include "partials/_thumb_down.svg" %}<span class="vote-count">{{ votes.downvotes }}</span></button>
   </span>
-  {%- if error %}<span class="vote-error" role="alert">{{ error }}</span>{% endif -%}
+  {%- if error %}<span class="vote-error" role="alert">{{ error }}{% if offer_signin %} <a class="link" href="{{ signin_path }}">{{ t.signin }}</a>{% endif %}</span>{% endif -%}
 </span>
 {% endmacro %}

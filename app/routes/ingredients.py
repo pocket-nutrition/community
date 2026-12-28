@@ -11,7 +11,8 @@ def _resolve_serving_units(data: dict, unit_volumes: dict[str, float]) -> list[S
     units: list[ServingUnit] = []
 
     # whole-item unit for countable ingredients
-    if data.get("serving_mode") == "item" and data.get("unit_label_fr"):
+    unit_labels = {lang: entry.get("unit_label") for lang, entry in (data.get("names") or {}).items()}
+    if data.get("serving_mode") == "item" and unit_labels.get("fr"):
         portion_g = next(
             (s.get("portion_g") for s in (data.get("states") or {}).values() if s.get("portion_g")),
             None,
@@ -19,8 +20,8 @@ def _resolve_serving_units(data: dict, unit_volumes: dict[str, float]) -> list[S
         if portion_g:
             units.append(ServingUnit(
                 unit="item",
-                label_fr=data["unit_label_fr"],
-                label_en=data.get("unit_label_en"),
+                label_fr=unit_labels["fr"],
+                label_en=unit_labels.get("en"),
                 volume_ml=0.0,
                 grams=portion_g,
             ))

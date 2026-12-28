@@ -1,2 +1,2 @@
-{% import "partials/_relationship_vote_widget.html" as vote_widget with context %}
-{{ vote_widget.relationship_vote_widget(ingredient_id, cooking_method, votes, locked=ok, error=none if ok else t.mapping_vote_error, dom_suffix=dom_suffix) }}
+{% import "partials/_relationship_vote_widget.html" as rel_vote_widget with context %}
+{{ rel_vote_widget.relationship_vote_widget(ingredient_id, cooking_method, votes, chosen=chosen, error=error, offer_signin=offer_signin, dom_suffix=dom_suffix) }}

@@ -23,24 +23,54 @@ def _parse_yaml(content: str) -> dict | None:
         return None
 
 
-def _aggregate_relationships(entries: list[dict]) -> dict:
-    """Merge multiple measurements for the same (raw_id, method) into one Redis entry.
+# Sources whose yield is a weight change someone measured: used alone when there is one.
+# The *_pair files hold no yield, only nutrient retentions: the cooking model of
+# ingest computes the weight change from the table rows.
+_MEASURED_YIELD_SOURCES = frozenset({
+    "fsanz_npc", "usda_ah102", "usda_yield", "usda_yield_mp_r2", "livsmedelsverket_yield",
+})
 
-    When several YAML files share the same raw_id + cooking_method (e.g. USDA
-    sub-cut variants), we average their yield_factors and keep the highest
-    confidence. Single-entry groups are returned unchanged.
+
+def _aggregate_relationships(entries: list[dict]) -> dict | None:
+    """Merge the studies of one (raw_id, method) into one Redis entry, or None without any.
+
+    Each YAML file is one study of the pair. No source is the reference: the yield is the mean
+    of the studies, where
+    - a file with `ignored` (a reason, e.g. cooked with added fat) is left out;
+    - several files of one source (USDA sub-cuts) are one study, their mean;
+    - a file without `yield_factor` only brings its retention;
+    - measured studies are used alone when there is one, the others otherwise.
+    Without any yield the entry has no `yield_factor`. The other fields come from the most confident study used; the retention from the most
+    confident file that has one. A single file is returned unchanged.
     """
-    if len(entries) == 1:
-        return entries[0]
+    kept = [e for e in entries if not e.get("ignored")]
+    if not kept:
+        return None
+    if len(kept) == 1:
+        return kept[0]
 
-    avg_yield = round(sum(e["yield_factor"] for e in entries) / len(entries), 4)
-    best_conf = max(e.get("confidence", 0.0) for e in entries)
-    base = max(entries, key=lambda e: e.get("confidence", 0.0))
+    by_source: dict[str, list[dict]] = {}
+    for entry in kept:
+        if entry.get("yield_factor") is not None:
+            by_source.setdefault(entry.get("source") or "", []).append(entry)
+    measured = {s: es for s, es in by_source.items() if s in _MEASURED_YIELD_SOURCES}
+    used = measured or by_source
+
+    study_yields = [sum(e["yield_factor"] for e in es) / len(es) for es in used.values()]
+    used_entries = [e for es in used.values() for e in es] or kept
+
+    def confidence(entry: dict) -> float:
+        return entry.get("confidence") or 0.0
+
+    base = max(used_entries, key=confidence)
+    with_retention = [e for e in sorted(kept, key=confidence, reverse=True) if e.get("nutrient_retention")]
     return {
         **base,
-        "yield_factor": avg_yield,
-        "confidence": best_conf,
-        "variant_count": len(entries),
+        **({"nutrient_retention": with_retention[0]["nutrient_retention"]} if with_retention else {}),
+        **({"yield_factor": round(sum(study_yields) / len(study_yields), 4)} if study_yields else {}),
+        "confidence": confidence(base),
+        "study_count": len(used),
+        "variant_count": len(used_entries),
     }
 
 
@@ -83,7 +113,12 @@ def reload() -> dict[str, int]:
                     "match_method": data.get("match_method"),
                     "confidence": data.get("confidence"),
                     "notes": data.get("notes"),
-                    "cooking_method": data.get("cooking_method") or "raw",
+                    # Kept as written: an absent method means "raw" for Ciqual or BLS but "as
+                    # eaten" for FNDDS, and ingest tells them apart.
+                    "cooking_method": data.get("cooking_method"),
+                    # A reason not to use the row although it describes the ingredient: ingest
+                    # leaves it out, this site still shows it.
+                    "ignored": data.get("ignored"),
                 })
                 counts["mappings"] += 1
                 if not data.get("canonical_ingredient_id"):
@@ -103,6 +138,8 @@ def reload() -> dict[str, int]:
 
     for (raw_id, method), entries in rel_staging.items():
         aggregated = _aggregate_relationships(entries)
+        if aggregated is None:
+            continue
         redis_store.set_relationship(raw_id, method, aggregated)
         counts["relationships"] += 1
 
