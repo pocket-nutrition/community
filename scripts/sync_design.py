@@ -1,7 +1,9 @@
 """Copy the shared stylesheets into app/static/vendor/ and record where each came from.
 
-The Food Dataset does not write its own components or bars: it ships a copy of
-  - pocket-nutrition-design   foundations/pocket-nutrition.css   (tokens and components)
+The Food Dataset does not write its own tokens, components or bars: it ships a copy of
+  - pocket-nutrition-design   foundations/tokens.css             (the values: palette, then roles)
+                              foundations/blocks.css             (the blocks every site shares)
+                              foundations/pocket-nutrition.css   (the other components)
   - pocket-nutrition-website  src/components/site-nav/site-nav.css and site-footer/site-footer.css
                               (the group bar, site bar and footer every site shares)
 The copies live in app/static/vendor/ because the Docker build only sees this repository.
@@ -11,12 +13,16 @@ copy is edited by hand.
 Usage, from this repository, with the sibling clones next to it:
     python scripts/sync_design.py          # refresh the copies from the committed sources
     python scripts/sync_design.py --check  # exit 1 when a sibling clone has a newer version
+
+A clone that is not next to this repository (a worktree, another folder) is named by an environment
+variable: PN_DESIGN_DIR for pocket-nutrition-design, PN_WEBSITE_DIR for pocket-nutrition-website.
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -25,10 +31,23 @@ ROOT = Path(__file__).resolve().parent.parent
 VENDOR = ROOT / "app" / "static" / "vendor"
 MANIFEST = VENDOR / "SOURCES.json"
 FILES = {
+    "tokens.css": ("pocket-nutrition-design", "foundations/tokens.css"),
+    "blocks.css": ("pocket-nutrition-design", "foundations/blocks.css"),
     "pocket-nutrition.css": ("pocket-nutrition-design", "foundations/pocket-nutrition.css"),
     "site-nav.css": ("pocket-nutrition-website", "src/components/site-nav/site-nav.css"),
     "site-footer.css": ("pocket-nutrition-website", "src/components/site-footer/site-footer.css"),
 }
+# Where a source repository is when it is not the sibling folder of that name.
+REPO_ENV = {
+    "pocket-nutrition-design": "PN_DESIGN_DIR",
+    "pocket-nutrition-website": "PN_WEBSITE_DIR",
+}
+
+
+def source_repo(repo_name: str) -> Path:
+    """The clone a file is copied from: the folder its environment variable names, or the sibling."""
+    override = os.environ.get(REPO_ENV.get(repo_name, ""), "")
+    return Path(override).expanduser().resolve() if override else ROOT.parent / repo_name
 
 
 def sha256(data: bytes) -> str:
@@ -40,10 +59,10 @@ def git(repo: Path, *args: str) -> str:
 
 
 def committed_source(repo_name: str, path: str) -> tuple[bytes, str]:
-    """The file as committed at the sibling clone's HEAD, refusing uncommitted edits."""
-    repo = ROOT.parent / repo_name
+    """The file as committed at the source clone's HEAD, refusing uncommitted edits."""
+    repo = source_repo(repo_name)
     if not repo.is_dir():
-        sys.exit(f"missing sibling clone: {repo}")
+        sys.exit(f"missing clone of {repo_name}: {repo} (set {REPO_ENV.get(repo_name, 'its folder')} to point elsewhere)")
     if git(repo, "status", "--porcelain", "--", path):
         sys.exit(f"{repo_name}/{path} has uncommitted changes: commit them first")
     commit = git(repo, "log", "-1", "--format=%H", "--", path)

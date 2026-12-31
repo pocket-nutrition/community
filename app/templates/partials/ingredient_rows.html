@@ -1,3 +1,4 @@
+{% from "partials/_badges.html" import state_badge %}
 {% macro score_meter(c) %}
 {%- set level = "" if c.overall >= 70 else (" meter-warn" if c.overall >= 40 else " meter-bad") -%}
 <span class="meter{{ level }}" style="--value:{{ c.overall }}%" title="{{ t.dim_tooltip | format(c.profile, c.sources, c.cooking) }}"><span class="meter-track"><span class="meter-fill"></span></span>{{ c.overall | pct(lang) }}</span>
@@ -25,8 +26,8 @@
         <a class="link list-name cap" href="/ui/ingredients/{{ ing.id }}">{{ primary_name }}</a>
         <span class="list-alt">{% if secondary_name and secondary_name != primary_name %}<span class="cap">{{ secondary_name }}</span>{% endif %}<span class="id-chip">{{ ing.id }}</span></span>
       </td>
-      <td data-label="{{ t.col_group }}"><span class="badge badge-group-{{ ing.food_group }}">{{ t.groups.get(ing.food_group, ing.food_group) }}</span></td>
-      <td data-label="{{ t.col_state }}" class="muted">{% for s in ing.states.keys() %}{{ t.states.get(s, s) }}{% if not loop.last %}, {% endif %}{% endfor %}</td>
+      <td data-label="{{ t.col_group }}"><span class="pn-badge badge-group-{{ ing.food_group }}">{{ t.groups.get(ing.food_group, ing.food_group) }}</span></td>
+      <td data-label="{{ t.col_state }}"><span class="meta-row">{% for s in ing.states.keys() %}{{ state_badge(s, t.states.get(s, s)) }}{% endfor %}</span></td>
       <td data-label="{{ t.col_data_confidence }}">{{ score_meter(c) }}</td>
       <td data-label="{{ t.col_sources }}" class="list-sources">{{ sources_cell(c) }}</td>
     </tr>

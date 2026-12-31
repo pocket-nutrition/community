@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% import "partials/_mapping_vote_widget.html" as vote_widget with context %}
 {% import "partials/_relationship_vote_widget.html" as rel_vote_widget with context %}
+{% from "partials/_badges.html" import state_badge %}
 {% block title %}{{ ingredient.id }} — Food Dataset · Pocket Nutrition{% endblock %}
 {% block content %}
 <link rel="stylesheet" href="{{ static_url('toggletip.css') }}">
@@ -24,15 +25,15 @@
 <header class="ingredient-head">
   <div class="page-head-row">
     <div class="ingredient-title">
-      <p class="kicker"><a class="kicker-link" href="/ui/ingredients">{{ t.nav_ingredients }}</a> · {{ group_label }}</p>
-      <div class="title-line"><h1 class="page-title cap">{{ primary_name }}</h1>{{ flag('identity', 'name_fr' if lang == 'fr' else 'name_en', primary_name) }}</div>
+      <p class="pn-kicker"><a class="kicker-link" href="/ui/ingredients">{{ t.nav_ingredients }}</a> · {{ group_label }}</p>
+      <div class="title-line"><h1 class="pn-title cap">{{ primary_name }}</h1>{{ flag('identity', 'name_fr' if lang == 'fr' else 'name_en', primary_name) }}</div>
       {% if secondary_name and secondary_name != primary_name %}<p class="page-subtitle cap">{{ secondary_name }}</p>{% endif %}
     </div>
-    <button type="button" class="btn btn-accent" onclick="openFeedback()">{{ flag_icon() }}{{ t.feedback_cta }}</button>
+    <button type="button" class="btn btn-ghost" onclick="openFeedback()">{{ flag_icon() }}{{ t.feedback_cta }}</button>
   </div>
   <div class="meta-row">
-    <span class="badge badge-group-{{ ingredient.food_group }}">{{ group_label }}</span>{{ flag('identity', 'food_group', group_label) }}
-    {% for state_name in ingredient.states.keys() %}<span class="badge badge-method-{{ state_name }}">{{ t.states.get(state_name, state_name) }}</span>{% endfor %}
+    <span class="pn-badge badge-group-{{ ingredient.food_group }}">{{ group_label }}</span>{{ flag('identity', 'food_group', group_label) }}
+    {% for state_name in ingredient.states.keys() %}{{ state_badge(state_name, t.states.get(state_name, state_name)) }}{% endfor %}
     <span class="id-chip">{{ ingredient.id }}</span>
   </div>
   {% if alias_list %}<p class="aliases">{{ t.also_known_as }} {{ alias_list | join(', ') }}</p>{% endif %}
@@ -44,30 +45,30 @@
   <div class="card">
     <h2 class="aside-title">{{ t.at_a_glance }}</h2>
     <dl class="kv">
-      <div class="kv-row"><dt>{{ t.col_data_confidence }}{{ help(t.help_data_confidence, "data-confidence") }}</dt>
-        <dd>{{ meter(completeness.overall, t.dim_tooltip | format(completeness.profile, completeness.sources, completeness.cooking), ok=70, warn=40) }}</dd></div>
-      <div class="kv-row"><dt>{{ t.col_sources }}{{ help(t.help_sources, "sources") }}</dt>
-        <dd>{% if completeness.mapping_count == 0 %}<span class="muted">{{ t.sources_none }}</span>{% elif completeness.verified_mapping_count >= 1 %}{{ completeness.mapping_count }} <span class="text-ok">✓ {{ t.sources_verified }}</span>{% else %}{{ completeness.mapping_count }} <span class="text-warn">{{ t.sources_unverified }}</span>{% endif %}</dd></div>
-      <div class="kv-row"><dt>{{ t.typical_preparation }}</dt>
-        <dd>{% if ingredient.typical_state %}{{ t.methods.get(ingredient.typical_state) or t.states.get(ingredient.typical_state, ingredient.typical_state) }}{% else %}—{% endif %}</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.col_data_confidence }}{{ help(t.help_data_confidence, "data-confidence") }}</dt>
+        <dd class="pn-value">{{ meter(completeness.overall, t.dim_tooltip | format(completeness.profile, completeness.sources, completeness.cooking), ok=70, warn=40) }}</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.col_sources }}{{ help(t.help_sources, "sources") }}</dt>
+        <dd class="pn-value">{% if completeness.mapping_count == 0 %}<span class="muted">{{ t.sources_none }}</span>{% elif completeness.verified_mapping_count >= 1 %}{{ completeness.mapping_count }} <span class="text-ok">✓ {{ t.sources_verified }}</span>{% else %}{{ completeness.mapping_count }} <span class="text-warn">{{ t.sources_unverified }}</span>{% endif %}</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.typical_preparation }}</dt>
+        <dd class="pn-value">{% if ingredient.typical_state %}{{ t.methods.get(ingredient.typical_state) or t.states.get(ingredient.typical_state, ingredient.typical_state) }}{% else %}—{% endif %}</dd></div>
       {% set raw_cooked_hint = "les deux" if (ingredient.can_eat_raw and ingredient.can_eat_cooked) else ("cru" if ingredient.can_eat_raw else ("cuit" if ingredient.can_eat_cooked else "")) %}
-      <div class="kv-row"><dt>{{ t.can_eat_raw }}{{ flag('cooking', 'raw_cooked', raw_cooked_hint) }}</dt>
-        <dd>{% if ingredient.can_eat_raw is none %}—{% elif ingredient.can_eat_raw %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</dd></div>
-      <div class="kv-row"><dt>{{ t.can_be_cooked }}</dt>
-        <dd>{% if ingredient.can_eat_cooked is none %}—{% elif ingredient.can_eat_cooked %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.can_eat_raw }}{{ flag('cooking', 'raw_cooked', raw_cooked_hint) }}</dt>
+        <dd class="pn-value">{% if ingredient.can_eat_raw is none %}—{% elif ingredient.can_eat_raw %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.can_be_cooked }}</dt>
+        <dd class="pn-value">{% if ingredient.can_eat_cooked is none %}—{% elif ingredient.can_eat_cooked %}{{ t.yes }}{% else %}{{ t.no }}{% endif %}</dd></div>
       {% if ingredient.serving_mode %}
-      <div class="kv-row"><dt>{{ t.serving_mode }}{{ flag('measures', 'serving_mode') }}</dt>
-        <dd>{{ t.serving_modes.get(ingredient.serving_mode, ingredient.serving_mode) }}{% if ingredient.serving_mode == 'measure' %}{{ help(t.help_serving_mode_measure, "serving-mode") }}{% endif %}{% if item_label %} ({{ item_label }}){% endif %}</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.serving_mode }}{{ flag('measures', 'serving_mode') }}</dt>
+        <dd class="pn-value">{{ t.serving_modes.get(ingredient.serving_mode, ingredient.serving_mode) }}{% if ingredient.serving_mode == 'measure' %}{{ help(t.help_serving_mode_measure, "serving-mode") }}{% endif %}{% if item_label %} ({{ item_label }}){% endif %}</dd></div>
       {% endif %}
       {% if ingredient.display_unit %}
-      <div class="kv-row"><dt>{{ t.display_unit }}{{ flag('measures', 'display_unit', ingredient.display_unit) }}</dt><dd>{{ ingredient.display_unit }}</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.display_unit }}{{ flag('measures', 'display_unit', ingredient.display_unit) }}</dt><dd class="pn-value">{{ ingredient.display_unit }}</dd></div>
       {% endif %}
       {% for state_name, meta in ingredient.states.items() %}
-      <div class="kv-row"><dt>{{ t.portion }} ({{ t.states.get(state_name, state_name) }}){% if meta.portion_g %}{{ flag('measures', 'reference_weight', meta.portion_g | int, 'g') }}{% endif %}</dt>
-        <dd>{% if meta.portion_g %}{{ meta.portion_g | int }} g{% else %}—{% endif %}</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.portion }} ({{ t.states.get(state_name, state_name) }}){% if meta.portion_g %}{{ flag('measures', 'reference_weight', meta.portion_g | int, 'g') }}{% endif %}</dt>
+        <dd class="pn-value">{% if meta.portion_g %}{{ meta.portion_g | int }} g{% else %}—{% endif %}</dd></div>
       {% if meta.density_g_ml %}
-      <div class="kv-row"><dt>{{ t.density }} ({{ t.states.get(state_name, state_name) }}){{ flag('measures', 'density', meta.density_g_ml | num("%.2f", lang)) }}</dt>
-        <dd>{{ meta.density_g_ml | num("%.2f", lang) }} g/mL</dd></div>
+      <div class="kv-row"><dt class="pn-value-label">{{ t.density }} ({{ t.states.get(state_name, state_name) }}){{ flag('measures', 'density', meta.density_g_ml | num("%.2f", lang)) }}</dt>
+        <dd class="pn-value">{{ meta.density_g_ml | num("%.2f", lang) }} g/mL</dd></div>
       {% endif %}
       {% endfor %}
     </dl>
@@ -121,7 +122,7 @@
       {% set yf = row.rel.yield_factor if row.rel and row.rel.yield_factor else (row.pair.yield_f if row.pair else none) %}
       {% set cooked = row.pair.cooked if row.pair else {} %}
       <tr>
-        <td><span class="badge badge-method-{{ row.method }}">{{ t.methods.get(row.method, row.method) }}</span></td>
+        <td>{{ state_badge(row.method, t.methods.get(row.method, row.method)) }}</td>
         <td class="happens">
           {% if yf %}{{ t.raw_100g }} → ~{{ (yf * 100) | round | int }} g {{ t.methods.get(row.method, row.method) }}
           <span class="muted">({% if yf > 1.02 %}{{ t.gains_weight }}{% elif yf < 0.98 %}{{ t.loses_weight }}{% else %}{{ t.unchanged }}{% endif %})</span>
@@ -211,7 +212,7 @@
 
 {% macro ref_item(panel_id, title, sub, source="", method="") %}
 <li><button type="button" class="split-item ref-btn" id="btn-{{ panel_id }}" aria-pressed="false" aria-controls="panel-{{ panel_id }}" onclick="selectRef('{{ panel_id }}')">
-  <span class="split-item-meta">{% if source %}<span class="badge badge-sm badge-source-{{ source }}">{{ source_labels[source] }}</span>{% else %}<span class="badge badge-sm">USDA Cooking Yields</span>{% endif %}</span>
+  <span class="split-item-meta">{% if source %}<span class="pn-badge pn-badge-sm badge-source-{{ source }}">{{ source_labels[source] }}</span>{% else %}<span class="pn-badge pn-badge-sm">USDA Cooking Yields</span>{% endif %}</span>
   <span class="split-item-title">{{ title }}</span>
   {% if sub %}<span class="split-item-sub">{{ sub }}</span>{% endif %}
 </button></li>
@@ -248,10 +249,10 @@
       <div class="ref-panel" id="panel-{{ e.panel_id }}" hidden>
         <h3 class="card-title">{{ e.label }}</h3>
         <div class="detail-meta">
-          <span class="badge badge-source-{{ e.source }}">{{ source_labels[e.source] }}</span>
+          <span class="pn-badge badge-source-{{ e.source }}">{{ source_labels[e.source] }}</span>
           <span class="id-chip">{{ e.sub }}</span>
           {% if e.extra %}<span class="card-note">{{ e.extra }}</span>{% endif %}
-          <span class="badge badge-method-{{ e.method }}">{{ t.methods.get(e.method, e.method) }}</span>
+          {{ state_badge(e.method, t.methods.get(e.method, e.method)) }}
           {{ vote_widget.mapping_vote_widget(ingredient.id, e.source, e.code, e.method, mapping_votes.get(e.source ~ ":" ~ e.code ~ ":" ~ e.method, {"upvotes": 0, "downvotes": 0}), dom_suffix="panel") }}{{ flag('other', 'free', (e.source | upper) ~ " · " ~ e.code, tip=t.feedback_flag_mapping_tip) }}
         </div>
         <p class="card-note">{{ e.per100 }}</p>
@@ -271,7 +272,7 @@
       {% for row in usda_cooking_yield_rows %}
       <div class="ref-panel" id="panel-usdacy-{{ loop.index0 }}" hidden>
         <h3 class="card-title">{{ row.food_description }}</h3>
-        <div class="detail-meta"><span class="badge">USDA Cooking Yields</span><span class="card-note">{{ row.cooking_description }}</span></div>
+        <div class="detail-meta"><span class="pn-badge">USDA Cooking Yields</span><span class="card-note">{{ row.cooking_description }}</span></div>
         <table class="table ref-table">
           <thead><tr><th>{{ t.raw_ref_col_metric }}</th><th class="num">{{ t.raw_ref_col_value }}</th></tr></thead>
           <tbody>
@@ -300,9 +301,9 @@
       {% for m in all_mappings %}
       {% set method = m.cooking_method or 'raw' %}
       <tr>
-        <td class="cell-primary"><span class="source-cell"><span class="badge badge-source-{{ m.source }}">{{ source_labels.get(m.source, m.source | upper) }}</span><span class="id-chip">{{ m.source_id }}</span></span></td>
+        <td class="cell-primary"><span class="source-cell"><span class="pn-badge badge-source-{{ m.source }}">{{ source_labels.get(m.source, m.source | upper) }}</span><span class="id-chip">{{ m.source_id }}</span></span></td>
         <td data-label="{{ t.col_label }}" class="mapping-label cell-wide">{{ m.label or "—" }}</td>
-        <td data-label="{{ t.col_state }}"><span class="badge badge-method-{{ method }}">{{ t.methods.get(method, m.cooking_method) }}</span>{% if m.ignored %} <span class="badge" title="{{ m.ignored }}">{{ t.mapping_ignored }}</span>{% endif %}</td>
+        <td data-label="{{ t.col_state }}">{{ state_badge(method, t.methods.get(method, m.cooking_method)) }}{% if m.ignored %} <span class="pn-badge" title="{{ m.ignored }}">{{ t.mapping_ignored }}</span>{% endif %}</td>
         <td data-label="{{ t.confidence }}">{{ confidence_cell(m.confidence) }}</td>
         <td class="vote-cell cell-inline">{{ vote_widget.mapping_vote_widget(ingredient.id, m.source, m.source_id, method, m.votes) }}{{ flag('other', 'free', (m.source | upper) ~ ' · ' ~ m.source_id, tip=t.feedback_flag_mapping_tip) }}</td>
       </tr>
@@ -332,9 +333,9 @@
     {% else %}
     <div class="dialog-step" id="feedback-step-category">
       <p class="dialog-step-label">{{ t.feedback_pick_category }}</p>
-      <div class="pill-row">
+      <div class="filter-row">
         {% for cat in feedback_categories %}
-        <button type="button" class="pill" aria-pressed="false" id="fb-cat-{{ cat.code }}" onclick="selectFeedbackCategory('{{ cat.code }}')">{{ cat.label }}</button>
+        <button type="button" class="pn-filter" aria-pressed="false" id="fb-cat-{{ cat.code }}" onclick="selectFeedbackCategory('{{ cat.code }}')">{{ cat.label }}</button>
         {% endfor %}
       </div>
     </div>
@@ -342,9 +343,9 @@
     {% for cat in feedback_categories %}
     <div class="dialog-step fb-errors" id="fb-errors-{{ cat.code }}" hidden>
       <p class="dialog-step-label">{{ t.feedback_pick_error }}</p>
-      <div class="pill-row">
+      <div class="filter-row">
         {% for err in cat.errors %}
-        <button type="button" class="pill" aria-pressed="false" id="fb-err-{{ cat.code }}-{{ err.code }}" onclick="selectFeedbackError('{{ cat.code }}', '{{ err.code }}')">{{ err.label }}</button>
+        <button type="button" class="pn-filter" aria-pressed="false" id="fb-err-{{ cat.code }}-{{ err.code }}" onclick="selectFeedbackError('{{ cat.code }}', '{{ err.code }}')">{{ err.label }}</button>
         {% endfor %}
       </div>
     </div>
@@ -407,7 +408,6 @@
   function press(selector, isPressed) {
     document.querySelectorAll(selector).forEach((b) => {
       const on = isPressed(b);
-      b.classList.toggle('active', on);
       b.setAttribute('aria-pressed', String(on));
     });
   }
@@ -421,12 +421,12 @@
     show(document.getElementById('feedback-step-category'), true);
     document.querySelectorAll('.fb-errors').forEach((el) => show(el, false));
     show(document.getElementById('feedback-form'), false);
-    press('#feedback-step-category .pill', () => false);
+    press('#feedback-step-category .pn-filter', () => false);
     if (category) {
       selectFeedbackCategory(category);
       if (code) selectFeedbackError(category, code, hintValue, hintUnit);
     }
-    const first = modal.querySelector('.pill[aria-pressed="true"]') || modal.querySelector('.pill');
+    const first = modal.querySelector('.pn-filter[aria-pressed="true"]') || modal.querySelector('.pn-filter');
     if (first) first.focus();
   }
 
@@ -442,12 +442,12 @@
   function selectFeedbackCategory(category) {
     document.querySelectorAll('.fb-errors').forEach((el) => show(el, false));
     show(document.getElementById('feedback-form'), false);
-    press('#feedback-step-category .pill', (b) => b.id === 'fb-cat-' + category);
+    press('#feedback-step-category .pn-filter', (b) => b.id === 'fb-cat-' + category);
     show(document.getElementById('fb-errors-' + category), true);
   }
 
   function selectFeedbackError(category, code, hintValue, hintUnit) {
-    press('.fb-errors .pill', (b) => b.id === 'fb-err-' + category + '-' + code);
+    press('.fb-errors .pn-filter', (b) => b.id === 'fb-err-' + category + '-' + code);
     document.getElementById('fb-input-category').value = category;
     document.getElementById('fb-input-code').value = code;
 

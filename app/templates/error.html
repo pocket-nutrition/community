@@ -8,31 +8,33 @@
 {% else %}
   {% set kicker, title = t.error_404_kicker, t.error_404_title %}
 {% endif %}
-<div class="error-page">
-  <p class="error-code" aria-hidden="true">{{ status }}</p>
-  <div class="error-body">
-    <p class="kicker">{{ kicker }}</p>
-    <h1 class="error-title">{{ title }}</h1>
+<div class="pn-error">
+  <p class="pn-error-code" aria-hidden="true">{{ status }}</p>
+  <div class="pn-error-body">
+    <p class="pn-error-kicker">{{ kicker }}</p>
+    <h1 class="pn-error-title">{{ title }}</h1>
     {% if status == 500 %}
-    <p class="error-text">{{ t.error_500_text }}</p>
+    <p class="pn-error-text">{{ t.error_500_text }}</p>
     {% elif missing_slug %}
-    <p class="error-text">{{ t.error_ingredient_before }} <code>{{ missing_slug }}</code>. {{ t.error_ingredient_after }}</p>
+    <p class="pn-error-text">{{ t.error_ingredient_before }} <code>{{ missing_slug }}</code>. {{ t.error_ingredient_after }}</p>
     {% else %}
-    <p class="error-text">{{ t.error_404_text }}</p>
+    <p class="pn-error-text">{{ t.error_404_text }}</p>
     {% endif %}
     {% if status != 500 %}
-    <form class="search-field" action="/ui/ingredients" method="get" role="search">
-      <label class="visually-hidden" for="error-search">{{ t.search_label }}</label>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-      <input class="input" id="error-search" type="search" name="q" value="{{ search_query or '' }}" placeholder="{{ t.search_placeholder }}">
+    <form class="pn-error-search" action="/ui/ingredients" method="get" role="search">
+      <label class="pn-search">
+        <span class="visually-hidden">{{ t.search_label }}</span>
+        <svg class="pn-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input class="pn-search-input" id="error-search" type="search" name="q" value="{{ search_query or '' }}" placeholder="{{ t.search_placeholder }}">
+      </label>
     </form>
     {% endif %}
-    <div class="error-actions">
-      <a class="btn btn-primary" href="/ui/ingredients">{{ t.error_browse }}</a>
+    <div class="pn-error-actions">
+      <a class="pn-error-action pn-error-action-primary" href="/ui/ingredients">{{ t.error_browse }}</a>
       {% if status == 500 %}
-      <a class="btn btn-ghost" href="https://status.pocketnutrition.org">{{ t.error_status }}</a>
+      <a class="pn-error-action pn-error-action-ghost" href="https://status.pocketnutrition.org">{{ t.error_status }}</a>
       {% else %}
-      <a class="btn btn-ghost" href="/ui/about">{{ t.error_about }}</a>
+      <a class="pn-error-action pn-error-action-ghost" href="/ui/about">{{ t.error_about }}</a>
       {% endif %}
     </div>
   </div>

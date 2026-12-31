@@ -87,7 +87,7 @@ def test_stats_page_in_french(client):
     client.cookies.set("lang", "fr")
     html = client.get("/ui/stats").text
     assert "<title>Statistiques — Food Dataset · Pocket Nutrition</title>" in html
-    assert '<h1 class="page-title">Statistiques</h1>' in html
+    assert '<h1 class="pn-title">Statistiques</h1>' in html
     assert "Base de connaissances" in html
     assert "Correspondances sources" in html
     assert "Knowledge base" not in html
@@ -96,7 +96,7 @@ def test_stats_page_in_french(client):
 def test_stats_page_in_english_is_unchanged(client):
     html = client.get("/ui/stats").text
     assert "<title>Stats — Food Dataset · Pocket Nutrition</title>" in html
-    assert '<h1 class="page-title">Stats</h1>' in html
+    assert '<h1 class="pn-title">Stats</h1>' in html
     assert "Knowledge base" in html
     assert "No data — run ingest pipeline first." in html
 

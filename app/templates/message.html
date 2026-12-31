@@ -1,13 +1,15 @@
 {% extends "base.html" %}
 {% block title %}{{ title }} — Food Dataset · Pocket Nutrition{% endblock %}
 {% block content %}
-<header class="page-head">
-  <p class="kicker">Food Dataset</p>
-  <h1 class="page-title">{{ title }}</h1>
-  <p class="lead">{{ text }}</p>
-</header>
-<div class="error-actions">
-  {% if offer_signin is not defined or offer_signin %}<a class="btn btn-primary" href="{{ signin_path }}">{{ t.signin }}</a>{% endif %}
-  <a class="btn btn-ghost" href="/ui/ingredients">{{ t.error_browse }}</a>
+{# A refusal (session ended, not allowed, sign-in failed): the shared error block without a code. #}
+<div class="pn-error pn-error-no-code">
+  <div class="pn-error-body">
+    <p class="pn-error-kicker">{{ title }}</p>
+    <h1 class="pn-error-title">{{ text }}</h1>
+    <div class="pn-error-actions">
+      {% if offer_signin is not defined or offer_signin %}<a class="pn-error-action pn-error-action-primary" href="{{ signin_path }}">{{ t.signin }}</a>{% endif %}
+      <a class="pn-error-action pn-error-action-ghost" href="/ui/ingredients">{{ t.error_browse }}</a>
+    </div>
+  </div>
 </div>
 {% endblock %}

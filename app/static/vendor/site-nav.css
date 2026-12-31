@@ -3,12 +3,32 @@
  *  - .group-bar: the dark strip listing the group's sites, identical on every site;
  *  - .site-nav: the light, sticky bar of the current site (wordmark, the site's own links).
  * The documentation draws .group-bar above the theme navbar, which src/css/custom.css styles like
- * .site-nav. The Food Dataset (pocket-nutrition-community, app/templates/base.html) copies these
- * rules: change them together.
+ * .site-nav. The Food Dataset and the web journal ship a copy of this file: change it here only.
+ *
+ * Every value comes from the design system's tokens (pocket-nutrition-design,
+ * foundations/tokens.css), which a site loads before this file. Roles only: no colour, shadow or
+ * font is written here, and no palette name is read.
  *
  * Rules carry two classes so page-level element styles (Infima's a and ul, `.pn-privacy a`) never
  * win over them.
  */
+
+/*
+ * ---------- Bar roles ----------
+ * What the bars need and the design system has no role for, as expressions of its roles. They are
+ * set on the bars themselves, so the file works alone on any site that loads the tokens.
+ */
+.group-bar {
+  /* The dark strip: the deep ground, with the light text of a band. */
+  --bar-ground: var(--ground-deep);
+  --bar-text: color-mix(in srgb, var(--on-band) 72%, transparent);
+  --bar-text-strong: var(--on-band);
+}
+.site-nav {
+  /* The page shows through the sticky bar, blurred. */
+  --bar-veil: color-mix(in srgb, var(--page) 94%, transparent);
+  --bar-menu-shade: 0 24px 32px -28px color-mix(in srgb, var(--band) 50%, transparent);
+}
 
 /* ---------- Wordmark ---------- */
 .pn-wordmark {
@@ -18,12 +38,12 @@
   font-size: 1.2rem;
   font-weight: 600;
   line-height: 1;
-  color: var(--ink);
+  color: var(--text);
   text-decoration: none;
   white-space: nowrap;
 }
 .pn-wordmark:hover {
-  color: var(--ink);
+  color: var(--text);
   text-decoration: none;
 }
 .pn-wordmark .pn-wordmark-symbol {
@@ -46,7 +66,7 @@
   transform: translateY(round(-0.12em, 1px));
 }
 .pn-wordmark .pn-wordmark-mark {
-  color: var(--carrot);
+  color: var(--accent);
 }
 .pn-wordmark .pn-wordmark-suffix {
   margin-left: 0.5rem;
@@ -55,12 +75,12 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--ink-soft);
+  color: var(--text-soft);
 }
 
 /* ---------- Group bar ---------- */
 .group-bar {
-  background: var(--ink);
+  background: var(--bar-ground);
   font-family: var(--font-body);
   font-size: 0.78rem;
   line-height: 1;
@@ -91,24 +111,24 @@
   align-items: center;
   gap: 0.25rem;
   font-weight: 500;
-  color: rgba(250, 247, 240, 0.72);
+  color: var(--bar-text);
   text-decoration: none;
   white-space: nowrap;
-  transition: color 0.15s;
+  transition: color var(--duration-fast);
 }
 .group-bar .group-bar-link:hover {
-  color: var(--paper);
+  color: var(--bar-text-strong);
   text-decoration: none;
 }
 .group-bar .group-bar-link[aria-current] {
   font-weight: 600;
-  color: var(--paper);
-  box-shadow: inset 0 -2px 0 var(--carrot);
+  color: var(--bar-text-strong);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 .group-bar .group-bar-star {
   width: 0.8rem;
   height: 0.8rem;
-  fill: var(--carrot);
+  fill: var(--accent);
 }
 .group-bar .group-bar-external {
   width: 0.75rem;
@@ -126,7 +146,7 @@
   top: 0;
   z-index: 40;
   border-bottom: 1px solid var(--line);
-  background: rgba(250, 247, 240, 0.92);
+  background: var(--bar-veil);
   backdrop-filter: blur(8px);
   font-family: var(--font-body);
   line-height: 1.2;
@@ -155,18 +175,18 @@
   align-self: stretch;
   font-size: 0.88rem;
   font-weight: 500;
-  color: var(--ink-soft);
+  color: var(--text-soft);
   text-decoration: none;
-  transition: color 0.15s;
+  transition: color var(--duration-fast);
 }
 .site-nav .site-nav-link:hover {
-  color: var(--leaf-deep);
+  color: var(--link);
   text-decoration: none;
 }
 .site-nav .site-nav-link[aria-current] {
   font-weight: 600;
-  color: var(--ink);
-  box-shadow: inset 0 -2px 0 var(--carrot);
+  color: var(--text);
+  box-shadow: inset 0 -2px 0 var(--accent);
 }
 /* Side tools: in the bar, with less weight than the site's own sections. */
 .site-nav .site-nav-link.is-secondary {
@@ -182,35 +202,35 @@
   display: inline-flex;
   align-items: center;
   padding: 0.5rem 1.1rem;
-  border-radius: 999px;
-  background: var(--leaf-deep);
+  border-radius: var(--radius-pill);
+  background: var(--action);
   font-size: 0.85rem;
   font-weight: 600;
-  color: var(--paper);
+  color: var(--on-action);
   text-decoration: none;
   white-space: nowrap;
-  transition: box-shadow 0.15s;
+  transition: box-shadow var(--duration-fast);
 }
 .site-nav .site-nav-cta:hover {
-  color: var(--paper);
+  color: var(--on-action);
   text-decoration: none;
-  box-shadow: 0 6px 16px rgba(31, 61, 41, 0.28);
+  box-shadow: var(--shadow-button);
 }
 .site-nav .site-nav-toggle {
   display: none;
 }
 
 /*
- * Keyboard focus: the design system's ring (pocket-nutrition-design, foundations/pocket-nutrition.css),
- * a 3px carrot ring backed by a 2px ink band. Carrot alone is 2.8:1 on paper: the ink band carries the
- * contrast there (13.8:1), the carrot ring on the dark group bar (4.9:1).
+ * Keyboard focus: the design system's ring, a 3px accent ring backed by a 2px ink band. The accent
+ * alone is under 3:1 on a white page: the ink band carries the contrast there, the accent ring on
+ * the dark group bar.
  */
 .site-nav a:not(.site-nav-link):focus-visible,
 .site-nav button:focus-visible {
-  outline: 3px solid var(--carrot);
+  outline: 3px solid var(--focus-ring);
   outline-offset: 2px;
-  border-radius: 4px;
-  box-shadow: 0 0 0 2px var(--ink);
+  border-radius: var(--radius-xs);
+  box-shadow: 0 0 0 2px var(--focus-band);
 }
 /* Links as tall as their bar would lose a ring drawn outside them (above the page, under the next bar,
    cut by the group bar's scroll box): theirs sits inside the bar's height, a little wider than the text. */
@@ -227,9 +247,9 @@
   content: '';
   position: absolute;
   inset: 0.3rem -0.45rem;
-  border: 3px solid var(--carrot);
-  border-radius: 6px;
-  box-shadow: inset 0 0 0 2px var(--ink);
+  border: 3px solid var(--focus-ring);
+  border-radius: var(--radius-xs);
+  box-shadow: inset 0 0 0 2px var(--focus-band);
   pointer-events: none;
 }
 .site-nav .site-nav-link:focus-visible::after {
@@ -258,9 +278,9 @@
     margin-right: -0.6rem;
     padding: 0;
     border: 0;
-    border-radius: 10px;
+    border-radius: var(--radius-sm);
     background: transparent;
-    color: var(--ink);
+    color: var(--text);
     cursor: pointer;
   }
   .site-nav .site-nav-toggle svg {
@@ -285,8 +305,8 @@
     gap: 0;
     padding: 0.5rem var(--site-gutter) 1.5rem;
     border-bottom: 1px solid var(--line);
-    background: var(--paper);
-    box-shadow: 0 24px 32px -28px rgba(31, 61, 41, 0.5);
+    background: var(--page);
+    box-shadow: var(--bar-menu-shade);
   }
   .site-nav .site-nav-links.is-open .site-nav-link {
     min-height: 2.75rem;
@@ -297,7 +317,7 @@
   }
   .site-nav .site-nav-links.is-open .site-nav-link[aria-current] {
     padding-left: 0.85rem;
-    box-shadow: inset 3px 0 0 var(--carrot);
+    box-shadow: inset 3px 0 0 var(--accent);
   }
   .site-nav .site-nav-links.is-open .site-nav-divider {
     width: auto;

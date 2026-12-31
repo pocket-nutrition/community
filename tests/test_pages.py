@@ -14,7 +14,7 @@ _APPLE = {
 def test_unknown_ingredient_renders_the_styled_404(client):
     r = client.get("/ui/ingredients/chicken_brest")
     assert r.status_code == 404
-    assert 'class="error-page"' in r.text
+    assert 'class="pn-error"' in r.text
     assert "<code>chicken_brest</code>" in r.text
     assert 'name="q" value="chicken brest"' in r.text       # the search is prefilled
     assert 'class="group-bar"' in r.text and 'class="site-footer"' in r.text
@@ -23,7 +23,7 @@ def test_unknown_ingredient_renders_the_styled_404(client):
 def test_unknown_url_renders_the_styled_404(client):
     r = client.get("/nope")
     assert r.status_code == 404
-    assert 'class="error-page"' in r.text
+    assert 'class="pn-error"' in r.text
     assert "This page is not in the dataset" in r.text
 
 
@@ -66,8 +66,8 @@ def test_every_source_has_a_badge(client, fake_redis):
         redis_store.set_mapping({"source": source, "source_id": sid, "label": "Apples, raw",
                                  "canonical_ingredient_id": "apple", "confidence": 1.0})
     html = client.get("/ui/ingredients/apple").text
-    assert 'class="badge badge-source-usda_foundation">USDA Foundation<' in html
-    assert 'class="badge badge-source-usda_sr">USDA SR Legacy<' in html
+    assert 'class="pn-badge badge-source-usda_foundation">USDA Foundation<' in html
+    assert 'class="pn-badge badge-source-usda_sr">USDA SR Legacy<' in html
     stats = client.get("/ui/stats").text
     assert 'badge-source-usda_foundation">USDA Foundation<' in stats
 

@@ -22,7 +22,7 @@ def test_stats_page(client):
     r = client.get("/ui/stats")
     assert r.status_code == 200
     assert b"Stats" in r.content
-    assert b'class="badge badge-source-ciqual">Ciqual<' in r.content
+    assert b'class="pn-badge badge-source-ciqual">Ciqual<' in r.content
 
 
 def test_dashboard_redirects_to_stats(client):
@@ -464,8 +464,8 @@ def test_group_filter_pills_show_counts_and_hide_empty_groups(client, fake_redis
         "id": "broccoli", "names": {"en": {"name": "Broccoli"}}, "food_group": "vegetable", "states": {"raw": {}},
     })
     html = client.get("/ui/ingredients").text
-    assert '<span class="cap">meat</span> <span class="pill-count">1</span>' in html
-    assert '<span class="cap">all</span> <span class="pill-count">2</span>' in html
+    assert '<span class="cap">meat</span> <span class="pn-filter-count">1</span>' in html
+    assert '<span class="cap">all</span> <span class="pn-filter-count">2</span>' in html
     assert 'data-group="fish"' not in html   # groups without ingredients are hidden
 
 

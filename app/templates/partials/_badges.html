@@ -1,0 +1,6 @@
+{# Badges are the pn-badge block of the shared stylesheet; this site only adds a colour per food group,
+   per data source and per state. A cooking state takes the block's own colours (pn-state-*). #}
+{% set _cooking_states = ("raw", "boiled", "steamed", "grilled", "roasted", "fried", "cooked", "dry") %}
+{% macro state_badge(state, label) -%}
+<span class="pn-badge{% if state in _cooking_states %} pn-state-{{ state }}{% elif state == 'processed' %} badge-state-processed{% endif %}">{{ label }}</span>
+{%- endmacro %}
